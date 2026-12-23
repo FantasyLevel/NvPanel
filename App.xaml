@@ -1,0 +1,117 @@
+<Application
+    x:Class="NvPanel.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    RequestedTheme="Dark">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- NVIDIA green as the system accent for this app -->
+            <Color x:Key="SystemAccentColor">#76B900</Color>
+            <Color x:Key="SystemAccentColorLight1">#8CDB1E</Color>
+            <Color x:Key="SystemAccentColorLight2">#A4EA3C</Color>
+            <Color x:Key="SystemAccentColorLight3">#BDF25E</Color>
+            <Color x:Key="SystemAccentColorDark1">#639E00</Color>
+            <Color x:Key="SystemAccentColorDark2">#518400</Color>
+            <Color x:Key="SystemAccentColorDark3">#406900</Color>
+
+            <SolidColorBrush x:Key="CardBrush" Color="#0DFFFFFF" />
+            <SolidColorBrush x:Key="CardBorderBrush" Color="#17FFFFFF" />
+            <SolidColorBrush x:Key="StrokeBrush" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F7F9F4" />
+            <SolidColorBrush x:Key="TextSecondaryBrush" Color="#A9B2A3" />
+            <SolidColorBrush x:Key="TextTertiaryBrush" Color="#6F7869" />
+            <SolidColorBrush x:Key="AccentBrush" Color="#76B900" />
+            <SolidColorBrush x:Key="AccentBrightBrush" Color="#9BE02A" />
+            <SolidColorBrush x:Key="AccentSoftBrush" Color="#1F76B900" />
+            <SolidColorBrush x:Key="AccentBorderBrush" Color="#5576B900" />
+            <SolidColorBrush x:Key="BlueBrush" Color="#56B1FF" />
+            <SolidColorBrush x:Key="AmberBrush" Color="#FFBE55" />
+            <SolidColorBrush x:Key="PurpleBrush" Color="#B999FF" />
+            <SolidColorBrush x:Key="RedBrush" Color="#FF7070" />
+            <SolidColorBrush x:Key="SubtleFillBrush" Color="#12FFFFFF" />
+            <SolidColorBrush x:Key="SubtleFillStrongBrush" Color="#1CFFFFFF" />
+            <SolidColorBrush x:Key="ControlBorderBrush" Color="#24FFFFFF" />
+            <SolidColorBrush x:Key="RowDividerBrush" Color="#10FFFFFF" />
+            <SolidColorBrush x:Key="AccentHoverBrush" Color="#8ACC10" />
+            <SolidColorBrush x:Key="AccentPressedBrush" Color="#639E00" />
+            <SolidColorBrush x:Key="AccentDisabledBrush" Color="#5576B900" />
+
+            <!-- Built-in WinUI accent resources, updated at runtime by ThemeManager -->
+            <SolidColorBrush x:Key="AccentButtonBackground" Color="#76B900" />
+            <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#8ACC10" />
+            <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#639E00" />
+            <SolidColorBrush x:Key="AccentButtonBackgroundDisabled" Color="#5576B900" />
+            <SolidColorBrush x:Key="AccentButtonForeground" Color="#0B0F0A" />
+            <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#0B0F0A" />
+            <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#0B0F0A" />
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#76B900" />
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#E676B900" />
+            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#CC76B900" />
+            <SolidColorBrush x:Key="AccentFillColorDisabledBrush" Color="#5576B900" />
+            <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#9BE02A" />
+            <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#9BE02A" />
+            <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#9BE02A" />
+            <SolidColorBrush x:Key="AccentTextFillColorDisabledBrush" Color="#6F7869" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#76B900" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#8ACC10" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#639E00" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOnDisabled" Color="#5576B900" />
+            <SolidColorBrush x:Key="SliderTrackFillSelected" Color="#76B900" />
+            <SolidColorBrush x:Key="SliderTrackFillSelectedPointerOver" Color="#8ACC10" />
+            <SolidColorBrush x:Key="SliderTrackFillSelectedPressed" Color="#639E00" />
+            <SolidColorBrush x:Key="SliderThumbBackground" Color="#76B900" />
+            <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#8ACC10" />
+            <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#639E00" />
+
+            <Style x:Key="CardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{StaticResource CardBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="16" />
+                <Setter Property="Padding" Value="20" />
+            </Style>
+
+            <Style x:Key="NavButtonStyle" TargetType="Button">
+                <Setter Property="Height" Value="44" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Left" />
+                <Setter Property="Padding" Value="14,0" />
+                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                <Setter Property="FontSize" Value="14" />
+            </Style>
+
+            <Style x:Key="GhostButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="{StaticResource SubtleFillBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource ControlBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="14,8" />
+                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            </Style>
+
+            <Style x:Key="SettingComboStyle" TargetType="ComboBox">
+                <Setter Property="MinWidth" Value="220" />
+                <Setter Property="MaxWidth" Value="240" />
+                <Setter Property="HorizontalAlignment" Value="Right" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Background" Value="{StaticResource SubtleFillBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource ControlBorderBrush}" />
+            </Style>
+
+            <Style x:Key="SettingRowStyle" TargetType="Border">
+                <Setter Property="Padding" Value="0,14" />
+                <Setter Property="BorderBrush" Value="{StaticResource RowDividerBrush}" />
+                <Setter Property="BorderThickness" Value="0,0,0,1" />
+            </Style>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

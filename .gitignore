@@ -1,0 +1,9 @@
+bin/
+obj/
+dist/
+release/
+release_build/
+release_old_locked/
+.vs/
+*.user
+*.suo
