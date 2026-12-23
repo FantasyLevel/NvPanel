@@ -5,9 +5,9 @@
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <RootNamespace>NvPanel</RootNamespace>
     <AssemblyName>NvPanel</AssemblyName>
-    <Version>1.8.0</Version>
-    <AssemblyVersion>1.8.0.0</AssemblyVersion>
-    <FileVersion>1.8.0.0</FileVersion>
+    <Version>1.9.3</Version>
+    <AssemblyVersion>1.9.3.0</AssemblyVersion>
+    <FileVersion>1.9.3.0</FileVersion>
     <Product>NV Panel</Product>
     <AssemblyTitle>NV Panel — NVIDIA 显卡控制台</AssemblyTitle>
     <Description>基于 WinUI 3 的 NVIDIA 显卡控制面板，通过 NVAPI / DRS 管理显示、3D 设置与实时监控。</Description>

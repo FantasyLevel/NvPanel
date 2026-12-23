@@ -28,7 +28,14 @@ public sealed class PanelSettingsPage : UserControl
         scroll.Content = page;
 
         var cfg = AppSettings.Current;
-        page.Children.Add(Ui.PageHeader("面板设置", "自定义主题与配色、界面语言、显示的页面与概览组件，修改会立即生效并自动保存", Ui.Badge("v1.8.0", Palette.AccentBright)));
+        AppSettings.UpdatesSettingChanged += OnUpdatesSettingChanged;
+        AppSettings.MiniMonitorChanged += OnMiniMonitorSettingChanged;
+        Unloaded += (_, _) =>
+        {
+            AppSettings.UpdatesSettingChanged -= OnUpdatesSettingChanged;
+            AppSettings.MiniMonitorChanged -= OnMiniMonitorSettingChanged;
+        };
+        page.Children.Add(Ui.PageHeader("面板设置", "自定义主题与配色、界面语言、显示的页面与概览组件，修改会立即生效并自动保存", Ui.Badge("v1.9.3", Palette.AccentBright)));
 
         // ---------- appearance: theme + accent colour ----------
         page.Children.Add(BuildAppearanceCard(cfg));
@@ -69,6 +76,9 @@ public sealed class PanelSettingsPage : UserControl
         // ---------- updates + startup ----------
         page.Children.Add(BuildUpdatesCard(cfg));
 
+        // ---------- admin-only advanced menu gate ----------
+        if (Elevation.IsAdministrator()) page.Children.Add(BuildAdvancedGateCard(cfg));
+
         // ---------- data / reset ----------
         var dataStack = Ui.V(0);
         dataStack.Children.Add(SectionHead("CFG", Palette.Amber, "数据与恢复", "设置保存在当前用户目录："));
@@ -103,6 +113,14 @@ public sealed class PanelSettingsPage : UserControl
 
     private readonly Dictionary<string, Button> _speedButtons = new();
     private InfoBar? _adminInfo;
+    private ToggleSwitch? _autoUpdateToggle;
+    private ToggleSwitch? _miniMonitorToggle;
+    private TextBlock? _ignoredVersionText;
+    private Button? _stableChannelButton;
+    private Button? _previewChannelButton;
+    private InfoBar? _updatesInfo;
+    private bool _syncingUpdateToggle;
+    private bool _syncingMiniToggle;
 
     private static readonly (string Hex, string Name)[] AccentPresets =
     {
@@ -228,6 +246,18 @@ public sealed class PanelSettingsPage : UserControl
         return btn;
     }
 
+    private static Grid ToggleRowGrid(FrameworkElement texts, ToggleSwitch toggle)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        texts.Margin = new Thickness(0, 0, 16, 0);
+        grid.Children.Add(texts);
+        Grid.SetColumn(toggle, 1);
+        grid.Children.Add(toggle);
+        return grid;
+    }
+
     private Border BuildUpdatesCard(AppSettings cfg)
     {
         var stack = Ui.V(0);
@@ -248,18 +278,37 @@ public sealed class PanelSettingsPage : UserControl
             HorizontalAlignment = HorizontalAlignment.Right,
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(autoToggle, "AutoUpdateToggle");
+        _autoUpdateToggle = autoToggle;
         autoToggle.Toggled += (_, _) =>
         {
+            if (_syncingUpdateToggle) return;
             AppSettings.SetUpdatesDisabled(!autoToggle.IsOn);
         };
-        var autoGrid = new Grid();
-        autoGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        autoGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        autoTexts.Margin = new Thickness(0, 0, 16, 0);
-        autoGrid.Children.Add(autoTexts);
-        Grid.SetColumn(autoToggle, 1);
-        autoGrid.Children.Add(autoToggle);
-        stack.Children.Add(autoGrid);
+        stack.Children.Add(ToggleRowGrid(autoTexts, autoToggle));
+
+        stack.Children.Add(Ui.Divider(12, 10));
+
+        // Mini monitor toggle
+        var miniTexts = Ui.V(2);
+        miniTexts.Children.Add(Ui.T("显示迷你监控条", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
+        miniTexts.Children.Add(Ui.T("在桌面显示置顶的温度 / GPU / 显存迷你监控条，可拖动、置顶或隐藏。", 11.5, Palette.TextTertiary));
+        var miniToggle = new ToggleSwitch
+        {
+            IsOn = cfg.ShowMiniMonitor,
+            OnContent = "",
+            OffContent = "",
+            MinWidth = 0,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(miniToggle, "MiniMonitorToggle");
+        _miniMonitorToggle = miniToggle;
+        miniToggle.Toggled += (_, _) =>
+        {
+            if (_syncingMiniToggle) return;
+            AppSettings.SetShowMiniMonitor(miniToggle.IsOn);
+        };
+        stack.Children.Add(ToggleRowGrid(miniTexts, miniToggle));
 
         stack.Children.Add(Ui.Divider(12, 10));
 
@@ -278,18 +327,27 @@ public sealed class PanelSettingsPage : UserControl
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(startToggle, "StartupTrayToggle");
         startToggle.Toggled += (_, _) => StartupManager.SetEnabled(startToggle.IsOn);
-        var startGrid = new Grid();
-        startGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        startGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        startTexts.Margin = new Thickness(0, 0, 16, 0);
-        startGrid.Children.Add(startTexts);
-        Grid.SetColumn(startToggle, 1);
-        startGrid.Children.Add(startToggle);
-        stack.Children.Add(startGrid);
+        stack.Children.Add(ToggleRowGrid(startTexts, startToggle));
 
         stack.Children.Add(Ui.Divider(12, 10));
 
-        // Check now button + ignored version
+        // Update channel (Stable / Preview)
+        stack.Children.Add(Ui.T("更新通道", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
+        var channelNote = Ui.T("稳定版：只接收正式版本；预览版：包含 Pre-release 测试版本。", 11.5, Palette.TextTertiary);
+        channelNote.Margin = new Thickness(0, 2, 0, 0);
+        stack.Children.Add(channelNote);
+        var channelRow = Ui.H(10);
+        channelRow.Margin = new Thickness(0, 10, 0, 0);
+        _stableChannelButton = ChannelButton("stable", false);
+        _previewChannelButton = ChannelButton("preview", false);
+        channelRow.Children.Add(_stableChannelButton);
+        channelRow.Children.Add(_previewChannelButton);
+        stack.Children.Add(channelRow);
+        UpdateChannelButtons();
+
+        stack.Children.Add(Ui.Divider(12, 10));
+
+        // Check now + install from file + ignored version
         var checkRow = Ui.H(10);
         var checkBtn = Ui.PrimaryButton("立即检查更新", "\uE72C");
         checkBtn.Height = 36;
@@ -297,14 +355,245 @@ public sealed class PanelSettingsPage : UserControl
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(checkBtn, "CheckUpdatesButton");
         checkBtn.Click += async (_, _) => await UpdateUI.CheckAsync(XamlRoot, true);
         checkRow.Children.Add(checkBtn);
-        if (!string.IsNullOrWhiteSpace(cfg.IgnoredVersion))
-        {
-            var ignored = Ui.T(Loc.F("已忽略版本：v{0}", cfg.IgnoredVersion), 11.5, Palette.TextTertiary, null, false);
-            ignored.VerticalAlignment = VerticalAlignment.Center;
-            checkRow.Children.Add(ignored);
-        }
+
+        var importBtn = Ui.GhostButton("从文件安装更新包…", "\uE8B5");
+        importBtn.Height = 36;
+        importBtn.Padding = new Thickness(14, 0, 14, 0);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(importBtn, "InstallFromFileButton");
+        importBtn.Click += InstallFromFile_Click;
+        checkRow.Children.Add(importBtn);
+
+        var ignored = Ui.T(Loc.F("已忽略版本：v{0}", cfg.IgnoredVersion), 11.5, Palette.TextTertiary, null, false);
+        ignored.VerticalAlignment = VerticalAlignment.Center;
+        ignored.Visibility = string.IsNullOrWhiteSpace(cfg.IgnoredVersion) ? Visibility.Collapsed : Visibility.Visible;
+        _ignoredVersionText = ignored;
+        checkRow.Children.Add(ignored);
         stack.Children.Add(checkRow);
 
+        // Rollback row (shown when a backup of the previous version exists)
+        var rollback = UpdateService.GetRollbackInfo();
+        if (rollback != null)
+        {
+            stack.Children.Add(Ui.Divider(12, 10));
+            var rbTexts = Ui.V(2);
+            rbTexts.Children.Add(Ui.T(Loc.F("保留上一版本：v{0}", rollback.Value.Version), 13, Palette.TextPrimary, FontWeights.SemiBold, false));
+            rbTexts.Children.Add(Ui.T("将恢复到之前保留的 v{0}，当前版本会被替换，用户设置不会改变。", 11.5, Palette.TextTertiary));
+            var rbBtn = new Button
+            {
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 7,
+                    Children =
+                    {
+                        Ui.Icon("\uE777", 12, Palette.TextPrimary),
+                        Ui.T(Loc.F("回滚到 v{0}", rollback.Value.Version), 12.5, Palette.TextPrimary, FontWeights.SemiBold, false),
+                    },
+                },
+                Height = 36,
+                Padding = new Thickness(14, 0, 14, 0),
+                CornerRadius = new CornerRadius(8),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                Background = Palette.Tint(0x0D),
+                BorderBrush = Palette.CardBorder,
+                BorderThickness = new Thickness(1),
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(rbBtn, "RollbackButton");
+            rbBtn.Click += Rollback_Click;
+            var rbGrid = new Grid();
+            rbGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            rbGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            rbTexts.Margin = new Thickness(0, 0, 16, 0);
+            rbGrid.Children.Add(rbTexts);
+            Grid.SetColumn(rbBtn, 1);
+            rbGrid.Children.Add(rbBtn);
+            stack.Children.Add(rbGrid);
+        }
+
+        _updatesInfo = new InfoBar { IsOpen = false, IsClosable = false, CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 12, 0, 0) };
+        stack.Children.Add(_updatesInfo);
+
+        return Ui.Card(stack, new Thickness(20, 16, 20, 18));
+    }
+
+    private Button ChannelButton(string channel, bool selected)
+    {
+        var btn = new Button
+        {
+            Height = 36,
+            MinWidth = 118,
+            Padding = new Thickness(14, 0, 14, 0),
+            CornerRadius = new CornerRadius(9),
+            BorderThickness = new Thickness(1),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(btn, "UpdateChannel_" + channel);
+        btn.Click += (_, _) => AppSettings.SetUpdateChannel(channel);
+        return btn;
+    }
+
+    private void UpdateChannelButtons()
+    {
+        string current = AppSettings.Current.UpdateChannel == "preview" ? "preview" : "stable";
+        foreach (var (key, btn) in new[] { ("stable", _stableChannelButton), ("preview", _previewChannelButton) })
+        {
+            if (btn == null) continue;
+            bool selected = key == current;
+            string label = key == "stable" ? Loc.T("稳定版") : Loc.T("预览版（含 Pre-release）");
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            content.Children.Add(Ui.T(label, 13, selected ? Palette.AccentBright : Palette.TextPrimary, FontWeights.SemiBold, false));
+            var check = Ui.Icon("\uE73E", 12, Palette.AccentBright);
+            check.Opacity = selected ? 1 : 0;
+            content.Children.Add(check);
+            btn.Content = content;
+            btn.Background = selected ? Palette.AccentSoft : Palette.Tint(0x0D);
+            btn.BorderBrush = selected ? Palette.AccentBorder : Palette.CardBorder;
+        }
+    }
+
+    private void OnUpdatesSettingChanged()
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_autoUpdateToggle != null)
+            {
+                _syncingUpdateToggle = true;
+                _autoUpdateToggle.IsOn = !AppSettings.Current.UpdatesDisabled;
+                _syncingUpdateToggle = false;
+            }
+            UpdateChannelButtons();
+            if (_ignoredVersionText != null)
+            {
+                string v = AppSettings.Current.IgnoredVersion;
+                _ignoredVersionText.Text = Loc.F("已忽略版本：v{0}", v);
+                _ignoredVersionText.Visibility = string.IsNullOrWhiteSpace(v) ? Visibility.Collapsed : Visibility.Visible;
+            }
+        });
+    }
+
+    private void OnMiniMonitorSettingChanged()
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_miniMonitorToggle == null) return;
+            _syncingMiniToggle = true;
+            _miniMonitorToggle.IsOn = AppSettings.Current.ShowMiniMonitor;
+            _syncingMiniToggle = false;
+        });
+    }
+
+    private void ShowUpdatesInfo(string message, InfoBarSeverity severity)
+    {
+        if (_updatesInfo == null) return;
+        _updatesInfo.Severity = severity;
+        _updatesInfo.Message = message;
+        _updatesInfo.IsOpen = true;
+    }
+
+    private async void InstallFromFile_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var picker = new Windows.Storage.Pickers.FileOpenPicker();
+            picker.FileTypeFilter.Add(".zip");
+            if (App.MainWindow == null) return;
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow));
+            var file = await picker.PickSingleFileAsync();
+            if (file == null) return;
+
+            var (version, zipPath, sha, _) = await UpdateService.PrepareOfflinePackageAsync(file.Path);
+            var confirm = new ContentDialog
+            {
+                Title = Loc.T("安装离线更新包？"),
+                Content = new TextBlock
+                {
+                    Text = Loc.F("将从文件安装 v{0}（SHA256：{1}）。当前版本 v{2} 会先备份，用户设置不会改变。", version, sha, UpdateService.CurrentVersionString),
+                    TextWrapping = TextWrapping.Wrap,
+                },
+                PrimaryButtonText = Loc.T("确定"),
+                CloseButtonText = Loc.T("取消"),
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = XamlRoot,
+            };
+            var result = await confirm.ShowAsync();
+            if (result != ContentDialogResult.Primary)
+            {
+                try { File.Delete(zipPath); } catch { }
+                return;
+            }
+            await Task.Run(() => UpdateService.BackupCurrentApp(UpdateService.CurrentVersionString));
+            UpdateService.StartApplyScript(zipPath);
+            App.ShutdownForRestart();
+        }
+        catch (Exception ex)
+        {
+            ShowUpdatesInfo(Loc.F("无法读取更新包：{0}", ex.Message), InfoBarSeverity.Error);
+        }
+    }
+
+    private async void Rollback_Click(object sender, RoutedEventArgs e)
+    {
+        var info = UpdateService.GetRollbackInfo();
+        if (info == null)
+        {
+            ShowUpdatesInfo(Loc.T("找不到所选文件。"), InfoBarSeverity.Warning);
+            return;
+        }
+        var confirm = new ContentDialog
+        {
+            Title = Loc.F("回滚到 v{0}？", info.Value.Version),
+            Content = new TextBlock
+            {
+                Text = Loc.F("将恢复到之前保留的 v{0}，当前版本会被替换，用户设置不会改变。", info.Value.Version),
+                TextWrapping = TextWrapping.Wrap,
+            },
+            PrimaryButtonText = Loc.F("回滚到 v{0}", info.Value.Version),
+            CloseButtonText = Loc.T("取消"),
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+        var result = await confirm.ShowAsync();
+        if (result != ContentDialogResult.Primary) return;
+        try
+        {
+            UpdateService.StartRollbackScript(info.Value.Path);
+            App.ShutdownForRestart();
+        }
+        catch (Exception ex)
+        {
+            ShowUpdatesInfo(Loc.F("更新失败：{0}", ex.Message), InfoBarSeverity.Error);
+        }
+    }
+
+    private Border BuildAdvancedGateCard(AppSettings cfg)
+    {
+        var stack = Ui.V(0);
+        stack.Children.Add(SectionHead("ADMIN", Palette.Amber, "高级菜单（实验性）", "仅管理员权限下可见；关闭后“高级控制”入口与相关风扇接管会立即停止并恢复默认。"));
+        stack.Children.Add(Ui.Divider(10, 10));
+        var texts = Ui.V(2);
+        texts.Children.Add(Ui.T("启用高级控制", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
+        texts.Children.Add(Ui.T("在侧边栏“驱动程序”下方显示“高级控制”：风扇手动/温度曲线，以及核心/显存频率与功耗的只读能力检测。频率/功耗写入将在第二阶段开放。", 11.5, Palette.TextTertiary));
+        var toggle = new ToggleSwitch
+        {
+            IsOn = cfg.AdvancedMenuEnabled,
+            OnContent = "",
+            OffContent = "",
+            MinWidth = 0,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(toggle, "AdvancedMenuToggle");
+        toggle.Toggled += (_, _) => AppSettings.SetAdvancedMenuEnabled(toggle.IsOn);
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        texts.Margin = new Thickness(0, 0, 16, 0);
+        grid.Children.Add(texts);
+        Grid.SetColumn(toggle, 1);
+        grid.Children.Add(toggle);
+        stack.Children.Add(grid);
         return Ui.Card(stack, new Thickness(20, 16, 20, 18));
     }
 
@@ -453,6 +742,7 @@ public sealed class PanelSettingsPage : UserControl
     private void RevokeAdminAndRestart()
     {
         bool previous = AppSettings.Current.RunAsAdministrator;
+        AppSettings.SetAdvancedMenuEnabled(false);
         AppSettings.SetRunAsAdministrator(false);
         if (Elevation.TryStartUnelevated(out string? error))
         {

@@ -17,10 +17,12 @@ namespace NvPanel;
 public sealed partial class MainWindow : Window
 {
     private OverviewPage _overview = null!;
+    private MonitorPage _monitor = null!;
     private DisplayPage _display = null!;
     private SettingsPage _settings = null!;
     private FanPage _fan = null!;
     private AboutPage _about = null!;
+    private AdvancedControlsPage _advanced = null!;
     private PanelSettingsPage _panel = null!;
     private readonly DispatcherTimer _timer;
     private Dictionary<string, Button> _nav = new();
@@ -34,6 +36,10 @@ public sealed partial class MainWindow : Window
     private TrayIcon? _tray;
     private Storyboard? _themeTransitionStoryboard;
     private SetupWizard? _wizard;
+    private MiniMonitorWindow? _mini;
+    private bool _monitoringPaused;
+    private string _lastTrayTooltip = "";
+    private readonly bool _startHidden;
     private DispatcherTimer? _updateCheckTimer;
     private bool _updateChecked;
     private DispatcherTimer? _accentTransitionTimer;
@@ -73,12 +79,25 @@ public sealed partial class MainWindow : Window
     public MainWindow(bool startHidden = false)
     {
         InitializeComponent();
+        _startHidden = startHidden;
 
         NvContext.Initialize();
         _appWindow = ConfigureWindow();
         _hwnd = WindowNative.GetWindowHandle(this);
         InstallWindowHook();
-        _tray = new TrayIcon(RestoreFromTray, ExitFromTray, Loc.T("NV Panel · 实时监控"));
+        _tray = new TrayIcon(new TrayMenuActions
+        {
+            Open = RestoreFromTray,
+            OpenPanelSettings = OpenPanelSettingsFromTray,
+            ToggleMiniMonitor = () => AppSettings.SetShowMiniMonitor(!AppSettings.Current.ShowMiniMonitor),
+            MiniMonitorVisible = () => _mini != null,
+            SetThemeMode = mode => AppSettings.SetThemeMode(mode),
+            GetThemeMode = () => AppSettings.Current.ThemeMode,
+            TogglePauseMonitoring = TogglePauseMonitoring,
+            IsMonitoringPaused = () => _monitoringPaused,
+            CheckForUpdates = CheckForUpdatesFromTray,
+            Exit = ExitFromTray,
+        }, Loc.T("NV Panel · 实时监控"));
         ThemeManager.Apply(AppSettings.Current.ThemeMode, AppSettings.Current.AccentColor, AppSettings.Current.ColorfulPalette);
         ApplyThemeToShell();
 
@@ -92,10 +111,12 @@ public sealed partial class MainWindow : Window
         _nav = new Dictionary<string, Button>
         {
             ["overview"] = NavOverview,
+            ["monitor"] = NavMonitor,
             ["display"] = NavDisplay,
             ["settings"] = NavSettings,
             ["fan"] = NavFan,
             ["about"] = NavAbout,
+            ["advanced"] = NavAdvanced,
             ["panel"] = NavPanelSettings,
         };
 
@@ -110,10 +131,17 @@ public sealed partial class MainWindow : Window
         AppSettings.VisibilityChanged += OnVisibilityChanged;
         AppSettings.ThemeChanged += OnThemeChanged;
         AppSettings.MonitoringChanged += OnMonitoringChanged;
+        AppSettings.MiniMonitorChanged += OnMiniMonitorChanged;
+        AppSettings.AdvancedMenuChanged += OnAdvancedMenuChanged;
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(AppSettings.GetMonitoringIntervalMs()) };
         _timer.Tick += (_, _) => { NvContext.Refresh(); CheckSystemTheme(); };
         _timer.Start();
+
+        RootGrid.Loaded += (_, _) =>
+        {
+            if (!_startHidden && AppSettings.Current.SetupCompleted) ApplyMiniMonitorSetting();
+        };
 
         if (startHidden)
         {
@@ -129,15 +157,24 @@ public sealed partial class MainWindow : Window
             _closed = true;
             _timer.Stop();
             _updateCheckTimer?.Stop();
+            _advanced?.StopAdvancedControls();
             StopThemeTransition();
             RemoveWindowHook();
             _tray?.Dispose();
             _tray = null;
+            if (_mini != null)
+            {
+                var mini = _mini;
+                _mini = null;
+                mini.ForceClose();
+            }
             NvContext.Updated -= UpdateTelemetry;
             AppSettings.LanguageChanged -= OnLanguageChanged;
             AppSettings.VisibilityChanged -= OnVisibilityChanged;
             AppSettings.ThemeChanged -= OnThemeChanged;
             AppSettings.MonitoringChanged -= OnMonitoringChanged;
+            AppSettings.MiniMonitorChanged -= OnMiniMonitorChanged;
+            AppSettings.AdvancedMenuChanged -= OnAdvancedMenuChanged;
             NvContext.RestoreFanOnExit();
             NvContext.Api?.Dispose();
         };
@@ -265,6 +302,77 @@ public sealed partial class MainWindow : Window
         SetForegroundWindow(_hwnd);
         Activate();
         ScheduleUpdateCheck();
+        if (AppSettings.Current.SetupCompleted) ApplyMiniMonitorSetting();
+    }
+
+    private void OpenPanelSettingsFromTray()
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            RestoreFromTray();
+            SelectPage("panel");
+        });
+    }
+
+    private void CheckForUpdatesFromTray()
+    {
+        DispatcherQueue.TryEnqueue(async () =>
+        {
+            RestoreFromTray();
+            await Task.Delay(250);
+            await UpdateUI.CheckAsync(RootGrid.XamlRoot, true);
+        });
+    }
+
+    private void TogglePauseMonitoring()
+    {
+        if (_closed) return;
+        _monitoringPaused = !_monitoringPaused;
+        if (_monitoringPaused)
+        {
+            _timer.Stop();
+            SideStatusText.Text = Loc.T("实时监控已暂停");
+            _lastTrayTooltip = "NV Panel · " + Loc.T("已暂停");
+            _tray?.SetTooltip(_lastTrayTooltip);
+            _mini?.UpdateTelemetry(null, true);
+        }
+        else
+        {
+            _timer.Start();
+            NvContext.Refresh();
+            UpdateTelemetry();
+        }
+        SideFooterText.Text = BuildFooterText();
+    }
+
+    private void OnMiniMonitorChanged()
+    {
+        DispatcherQueue.TryEnqueue(ApplyMiniMonitorSetting);
+    }
+
+    private void OnAdvancedMenuChanged()
+    {
+        OnVisibilityChanged();
+        _mini?.SetAdvancedEnabled(Elevation.IsAdministrator() && AppSettings.Current.AdvancedMenuEnabled);
+    }
+
+    private void ApplyMiniMonitorSetting()
+    {
+        if (_closed) return;
+        bool want = AppSettings.Current.ShowMiniMonitor;
+        if (want && _mini == null)
+        {
+            _mini = new MiniMonitorWindow();
+            _mini.SetAdvancedEnabled(Elevation.IsAdministrator() && AppSettings.Current.AdvancedMenuEnabled);
+            _mini.Activate();
+            UpdateTelemetry();
+        }
+        else if (!want && _mini != null)
+        {
+            var mini = _mini;
+            _mini = null;
+            mini.ForceClose();
+        }
     }
 
     private void ExitFromTray()
@@ -278,12 +386,14 @@ public sealed partial class MainWindow : Window
     {
         PageHost.Children.Clear();
         _overview = new OverviewPage(NavigateTo);
+        _monitor = new MonitorPage();
         _display = new DisplayPage();
         _settings = new SettingsPage();
         _fan = new FanPage();
         _about = new AboutPage();
+        _advanced = new AdvancedControlsPage();
         _panel = new PanelSettingsPage();
-        foreach (var page in new FrameworkElement[] { _overview, _display, _settings, _fan, _about, _panel })
+        foreach (var page in new FrameworkElement[] { _overview, _monitor, _display, _settings, _fan, _about, _advanced, _panel })
         {
             page.Visibility = Visibility.Collapsed;
             PageHost.Children.Add(page);
@@ -296,24 +406,27 @@ public sealed partial class MainWindow : Window
         TitleBarBadgeText.Text = Loc.T("NVIDIA 显卡控制台");
         SideHeaderText.Text = Loc.T("控制中心");
         NavOverviewText.Text = Loc.T("概览");
+        NavMonitorText.Text = Loc.T("监控");
         NavDisplayText.Text = Loc.T("显示");
         NavSettingsText.Text = Loc.T("3D 设置");
         _fanNavText.Text = Loc.T("风扇");
         NavAboutText.Text = Loc.T("驱动程序");
+        NavAdvancedText.Text = Loc.T("高级控制");
         NavPanelSettingsText.Text = Loc.T("面板设置");
         SideFooterText.Text = BuildFooterText();
-        _tray?.SetTooltip(Loc.T("NV Panel · 实时监控"));
+        _lastTrayTooltip = "";
     }
 
-    private static string BuildFooterText()
+    private string BuildFooterText()
     {
+        if (_monitoringPaused) return Loc.T("v1.9.3 · 实时监控已暂停");
         string interval = AppSettings.Current.MonitoringSpeed switch
         {
             "slow" => Loc.T("2 秒"),
             "fast" => Loc.T("0.5 秒"),
             _ => Loc.T("1 秒"),
         };
-        return Loc.F("v1.8.0 · 实时监控（每 {0}）", interval);
+        return Loc.F("v1.9.3 · 实时监控（每 {0}）", interval);
     }
 
     private void OnMonitoringChanged()
@@ -334,6 +447,7 @@ public sealed partial class MainWindow : Window
         if (!IsPageAvailable(previous)) previous = "overview";
         SelectPage(previous, force: true);
         UpdateTelemetry();
+        _mini?.RefreshLanguage();
     }
 
     private async void OnThemeChanged()
@@ -342,21 +456,31 @@ public sealed partial class MainWindow : Window
         StopThemeTransition();
         bool oldLight = Palette.IsLight;
         bool newLight = ThemeManager.ResolveIsLight(AppSettings.Current.ThemeMode);
+        bool visible = _hwnd != IntPtr.Zero && IsWindowVisible(_hwnd);
 
         if (oldLight != newLight)
         {
+            if (!visible)
+            {
+                ApplyThemeAndRebuild();
+                return;
+            }
             int version = ++_themeApplyVersion;
             // Light <-> dark: capture the old window pixels first, apply the new theme underneath,
             // then cross-fade the real old snapshot out over ~2 s (no blank/black intermediate state).
             SoftwareBitmapSource? snapshot = null;
-            if (_hwnd != IntPtr.Zero && IsWindowVisible(_hwnd))
-            {
-                try { snapshot = await WindowSnapshot.CaptureAsync(_hwnd); }
-                catch { snapshot = null; }
-            }
+            try { snapshot = await WindowSnapshot.CaptureAsync(_hwnd); }
+            catch { snapshot = null; }
             if (_closed || version != _themeApplyVersion) return;
             ApplyThemeAndRebuild();
             StartBackdropFade(snapshot, oldLight);
+            return;
+        }
+
+        if (!visible)
+        {
+            ApplyThemeColors();
+            RebuildPagesForTheme();
             return;
         }
 
@@ -423,6 +547,7 @@ public sealed partial class MainWindow : Window
         if (!IsPageAvailable(previous)) previous = "overview";
         SelectPage(previous, force: true);
         UpdateTelemetry();
+        _mini?.RefreshTheme();
     }
 
     private void StartBackdropFade(SoftwareBitmapSource? snapshot, bool oldLight)
@@ -526,6 +651,7 @@ public sealed partial class MainWindow : Window
     {
         if (_closed) return;
         ApplyVisibilitySettings();
+        if (!IsPageAvailable("advanced")) _advanced?.StopAdvancedControls();
         if (!IsPageAvailable(_currentTag))
         {
             _currentTag = "";
@@ -539,6 +665,7 @@ public sealed partial class MainWindow : Window
         "settings" => AppSettings.Current.Show3DPage,
         "fan" => AppSettings.Current.ShowFanPage,
         "about" => AppSettings.Current.ShowDriverPage,
+        "advanced" => Elevation.IsAdministrator() && AppSettings.Current.AdvancedMenuEnabled,
         _ => true,
     };
 
@@ -549,6 +676,7 @@ public sealed partial class MainWindow : Window
         NavSettings.SetVisible(cfg.Show3DPage);
         NavFan.SetVisible(cfg.ShowFanPage);
         NavAbout.SetVisible(cfg.ShowDriverPage);
+        NavAdvanced.SetVisible(IsPageAvailable("advanced"));
         _overview.ApplyVisibilitySettings(cfg);
     }
 
@@ -592,10 +720,12 @@ public sealed partial class MainWindow : Window
         _currentTag = tag;
 
         _overview.SetVisible(tag == "overview");
+        _monitor.SetVisible(tag == "monitor");
         _display.SetVisible(tag == "display");
         _settings.SetVisible(tag == "settings");
         _fan.SetVisible(tag == "fan");
         _about.SetVisible(tag == "about");
+        _advanced.SetVisible(tag == "advanced");
         _panel.SetVisible(tag == "panel");
 
         var transparent = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
@@ -611,10 +741,12 @@ public sealed partial class MainWindow : Window
         switch (tag)
         {
             case "overview": _overview.OnActivated(); break;
+            case "monitor": _monitor.OnActivated(); break;
             case "display": _display.OnActivated(); break;
             case "settings": _settings.OnActivated(); break;
             case "fan": _fan.OnActivated(); break;
             case "about": _about.OnActivated(); break;
+            case "advanced": _advanced.OnActivated(); break;
         }
     }
 
@@ -629,6 +761,7 @@ public sealed partial class MainWindow : Window
             SideStatusText.Foreground = Palette.Red;
             SideTempText.Text = "—";
             SideUtilText.Text = NvContext.Error ?? Loc.T("NVAPI 不可用");
+            UpdateLiveSurfaces("—", "GPU —", "VRAM —");
             return;
         }
 
@@ -638,9 +771,31 @@ public sealed partial class MainWindow : Window
         SideStatusText.Foreground = Palette.AccentBright;
 
         var t = NvContext.Telemetry;
-        SideTempText.Text = t.HasTemperature ? $"{t.TemperatureC}°C" : "—";
+        if (!_monitoringPaused) MonitorHistory.Record(t);
+        string temp = t.HasTemperature ? $"{t.TemperatureC}°C" : "—";
+        SideTempText.Text = temp;
         SideUtilText.Text = t.HasUtilization
             ? Loc.F("GPU {0}%  ·  显存 {1} MB", t.GpuUtilization.ToString("0"), t.MemoryUsedMB)
             : t.HasMemory ? Loc.F("显存 {0} / {1} MB", t.MemoryUsedMB, t.MemoryTotalMB) : Loc.T("实时监控运行中");
+
+        string util = t.HasUtilization ? $"GPU {t.GpuUtilization:0}%" : "GPU —";
+        string vram = t.HasMemory ? $"VRAM {t.MemoryUsedMB} MB" : "VRAM —";
+        UpdateLiveSurfaces(temp, util, vram);
+    }
+
+    private void UpdateLiveSurfaces(string temp, string util, string vram)
+    {
+        if (_monitoringPaused)
+        {
+            _mini?.UpdateTelemetry(null, true);
+            return;
+        }
+        string tip = $"NV Panel · {temp} · {util} · {vram}";
+        if (tip != _lastTrayTooltip)
+        {
+            _lastTrayTooltip = tip;
+            _tray?.SetTooltip(tip);
+        }
+        _mini?.UpdateTelemetry(NvContext.Api != null ? NvContext.Telemetry : null, false);
     }
 }

@@ -295,7 +295,7 @@ NvContext（NVAPI 实例、最近一次遥测、Updated 事件）
 - 之后每次启动，`App.OnLaunched` 在 `RunAsAdministrator == true && !Elevation.IsAdministrator()` 时调用 `TryStartElevated()`；成功则 `Environment.Exit(0)` 让新提权进程接管（不创建窗口）；若用户在启动时取消 UAC，则保持标志为 true 并在标准权限下继续运行，面板设置卡片显示警告提示，下次启动仍会请求提权。
 - 提权后的实例按钮变为 **撤销授权**（`AutomationId = ElevateButton`）：`RevokeAdminAndRestart()` 写入 `RunAsAdministrator=false`，通过 `explorer.exe "<exe>"` 让已登录的标准用户令牌启动新实例（不继承当前提升后的令牌），然后 `App.ShutdownForRestart()`；若启动失败则回滚标志并显示错误。
 
-### 3.13 主题切换渐变过渡（v1.8.0）
+### 3.13 主题切换渐变过渡（v1.9.3）
 
 - 所有主题切换（`AppSettings.ThemeChanged` → `MainWindow.OnThemeChanged`）都带约 **2 秒**的 ease-in-out（`CubicEase` / easeInOutCubic）过渡；启动与语言切换不触发。
 - **浅色 ↔ 深色**：真正的旧界面 → 新界面交叉淡入淡出。`WindowSnapshot.CaptureAsync(hwnd)` 通过 `PrintWindow(hwnd, hdc, PW_RENDERFULLCONTENT)` 将当前窗口（含 Mica/内容/标题栏）绘入 32bpp 顶向下 DIB，强制 alpha=255 后包装为 `SoftwareBitmap(Bgra8, Premultiplied)` → `SoftwareBitmapSource`；随后立即应用新主题并重建页面，把快照赋给覆盖整个窗口的 `ThemeTransitionOverlay`（`Grid.RowSpan="2"`、`IsHitTestVisible="False"`，内含 `ThemeTransitionImage`），透明度从 1 动画到 0（Storyboard `DoubleAnimation`，2 秒，`CubicEase EaseInOut`），完成后隐藏并清空 `Image.Source`。这样过渡期间始终是“旧画面渐隐 + 新画面渐显”，不会出现黑块、空白幕布或新界面发灰。若窗口不可见（托盘/最小化时自动跟随系统主题）或截图失败，则跳过过渡或退化为旧背景渐变渐隐（`ThemeManager.CreateFallbackBackground(oldLight)`）。异步截图期间若有新的主题切换，通过 `_themeApplyVersion` 丢弃过期结果。
@@ -304,15 +304,40 @@ NvContext（NVAPI 实例、最近一次遥测、Updated 事件）
   - `ThemeManager.CaptureSnapshot()` 记录全部共享画刷、Hero 渐变 Stop、`SystemAccentColor*` 颜色资源与 `App.xaml` 语义/内置控件画刷资源的当前颜色；`Apply` 生成目标状态后再 `CaptureSnapshot()`；`BlendSnapshots(from, to, t)` 按 t 插值所有颜色并写回同一批画刷/资源对象，引用这些共享画刷的现有控件实时更新。
   - `MainWindow` 用 15ms `DispatcherTimer` 在 2 秒内以 easeInOutCubic 连续调用 `BlendSnapshots`；结束时重建一次页面以刷新非共享派生对象并更新 telemetry。过渡期间再次切换主题会停止当前动画并从当前中间色继续过渡到新目标。
 - 过渡不阻塞交互（overlay `IsHitTestVisible=False`），计时器与 Storyboard 在 `Closed` / `StopThemeTransition()` 中停止。
-- **布局稳定（v1.8.0）**：此前主题模式按钮只给选中项添加 12px 对勾并居中内容，导致选中项文字左移 10px、取消项右移 10px（深色 ↔ 浅色切换时“浅色”“深色”标签位置变化）。现在 `ThemeModeButton`、`ColorfulButton`、`UpdateSpeedButtons`、`LanguageButton` 始终创建对勾图标槽位，只用 `Opacity = selected ? 1 : 0` 控制显隐，使按钮尺寸与文字坐标在任意选中状态下保持像素级一致。UIA 对比 49 个文本/按钮元素前后 `BoundingRectangle`，除实时温度/GPU 占用文本外坐标零差异。
+- **布局稳定（v1.9.3）**：此前主题模式按钮只给选中项添加 12px 对勾并居中内容，导致选中项文字左移 10px、取消项右移 10px（深色 ↔ 浅色切换时“浅色”“深色”标签位置变化）。现在 `ThemeModeButton`、`ColorfulButton`、`UpdateSpeedButtons`、`LanguageButton` 始终创建对勾图标槽位，只用 `Opacity = selected ? 1 : 0` 控制显隐，使按钮尺寸与文字坐标在任意选中状态下保持像素级一致。UIA 对比 49 个文本/按钮元素前后 `BoundingRectangle`，除实时温度/GPU 占用文本外坐标零差异。
 
-### 3.14 单实例、首次配置向导、开机托盘自启与更新推送（v1.8.0）
+### 3.14 单实例、首次配置向导、开机托盘自启与更新推送（v1.9.3）
 
 - **单实例**：`SingleInstance.TryAcquire()` 持有命名互斥量 `Local\NvPanelSingleInstance`；第二次启动时在 2.5 秒内重试（覆盖提权/撤销授权/更新重启时新旧进程短暂重叠），仍失败则枚举其他 `NvPanel` 进程的可见顶层窗口并 `ShowWindow(SW_RESTORE/SW_SHOW)` + `SetForegroundWindow` 恢复（含托盘中隐藏的窗口），然后退出。自动提权分支在互斥量获取之前执行，旧进程退出后由新提升的进程获取互斥量。
 - **首次启动向导**：`AppSettings.SetupCompleted`（默认 `false`）为 `false` 时，`App.OnLaunched` 在 `Activate()` 前通过 `MainWindow.ShowSetupWizard()` 在 `RootGrid` 顶层添加 `SetupWizard` 覆盖层。5 步依次为语言（English/中文，向导内标签即时切换）→ 主题（Dark/Light）→ 配色（Colorful/Monochrome）→ 开机托盘自启 → 管理员权限（默认跳过）。完成后 `AppSettings.CompleteSetup()` 一次性保存，按选择写入 `StartupManager.SetEnabled()`，立即应用主题/重建页面；若选择管理员且当前非管理员则调用 `Elevation.TryStartElevated()` 并退出旧进程，取消 UAC 则回退为标准权限。`ResetToDefaults()` 保留 `SetupCompleted=true`。
 - **开机托盘自启**：`StartupManager` 读写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 的 `NVPanel` 值，内容为 `"<exe>" --tray`。`App.OnLaunched` 检测到 `--tray` 且非首次启动时不调用 `Activate()`，`MainWindow` 构造后 `ShowWindow(SW_HIDE)`，托盘图标与 `DispatcherTimer` 继续工作（不弹首次隐藏气泡）；左键托盘或再次启动 exe 可恢复窗口。面板设置「更新」卡片也提供同一开关（以注册表实际状态为准）。
 - **更新推送**：`UpdateService.GetLatestAsync()` 读取 `https://github.com/FantasyLevel/NvPanel/releases.atom`（Atom 源，避免未认证 GitHub API 每 IP 60 次/小时的限制；若设置 `HTTPS_PROXY`/`HTTP_PROXY` 环境变量则显式使用该代理，否则走系统代理）。解析最新 entry 的 tag、link、content HTML（转为纯文本 Release Notes）；对比 `Assembly` 版本号；用 `HEAD` 请求探测 `NVPanel-<ver>-win-x64-portable.zip` 是否存在。`UpdateUI` 在启动 4 秒后（可见窗口）自动检查，或在面板设置点「立即检查更新」手动检查；跳过 `UpdatesDisabled` 与 `IgnoredVersion`（手动检查不受忽略版本限制）。弹窗提供 Update now（下载到 `%LOCALAPPDATA%\NVPanel\updates\`，由 `UpdateService.StartApplyScript()` 启动隐藏 PowerShell 等待进程退出后用 `Expand-Archive` 解压覆盖并重启，覆盖失败则直接启动解压出的新 exe）、Ignore this version（写 `IgnoredVersion`）、Later，以及 `Don't check for updates anymore` 复选框（写 `UpdatesDisabled`）。无便携包时打开 Release 页面；下载/网络失败只在弹窗内提示，自动检查失败静默。设置页显示已忽略版本，Reset 恢复默认时会清空 `UpdatesDisabled` 与 `IgnoredVersion`。
 - 打包脚本 `$rootFiles` 已补齐全部根目录源文件（含 `StartupManager.cs`、`SingleInstance.cs`、`UpdateService.cs`、`UpdateUI.cs`、`SetupWizard.cs`），避免源码包遗漏。
+
+### 3.15 托盘增强、迷你监控条与更新系统增强（v1.9.3）
+
+- **托盘菜单与提示**：`TrayIcon` 改为接收 `TrayMenuActions`，右键菜单动态生成“打开主界面 / 面板设置 / 显示迷你监控条(勾选) / 主题模式子菜单(Auto/Light/Dark 勾选) / 暂停/恢复监控 / 检查更新… / 退出”；`MainWindow.UpdateLiveSurfaces()` 把温度/GPU/显存拼成 tooltip（如 `NV Panel · 52°C · GPU 12% · VRAM 47 MB`）并仅在文本变化时调用 `NIM_MODIFY`。`Pause Monitoring` 停止/恢复遥测 `DispatcherTimer`、侧栏页脚显示“Live monitoring paused”，托盘与迷你条同步显示 Paused；暂停期间主题自动跟随也停止。
+- **迷你监控悬浮字（v1.9.3 重做）**：`MiniMonitorWindow` 改为原生 Win32 分层弹窗（`WS_POPUP` + `WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE`，`SetLayeredWindowAttributes(LWA_COLORKEY)` 使用色键 RGB(2,3,4) 实现真正透明背景），置于工作区左上角（约 22px 边距），GDI `DrawTextW` 绘制带偏移阴影的白色/ NVIDIA 绿色文字（Segoe UI 多字号），透明像素点击穿透，文字区域 `WM_NCHITTEST` 返回 `HTCAPTION` 可拖动；`WM_MOUSEACTIVATE` 返回 `MA_NOACTIVATE` 不抢焦点。普通模式显示温度、GPU 占用、显存、核心/显存频率；当 `Elevation.IsAdministrator() && AdvancedMenuEnabled` 时高度扩展到 138px 并显示 3D/显存控制器/视频/总线引擎占用、处理器频率、视频引擎频率（NVENC/NVDEC）、风扇 RPM 与 `POWER —`（第二阶段接入）。`MainWindow.OnAdvancedMenuChanged` 调用 `_mini.SetAdvancedEnabled(...)` 实时切换；`UpdateLiveSurfaces` 直接把 `NvContext.Telemetry` 传给 `_mini.UpdateTelemetry(t, paused)` 触发 `InvalidateRect` 重绘；`ForceClose` 销毁窗口并释放字体/画刷。设置仍由 `ShowMiniMonitor` 保存，托盘/面板设置开关控制，`--tray` 隐藏启动时不自动显示。
+- **更新预下载与 SHA256**：检测到新版本时 `UpdateService.StartPrefetch()` 在后台线程把便携 zip 下到 `%LOCALAPPDATA%\NVPanel\updates\cache\NVPanel-<ver>-win-x64-portable.zip.part`，完成后计算 SHA256、改名并写 `.sha256` 伴随文件；`IsCacheValid()` 每次比对 SHA256 才复用缓存。更新弹窗在后台下载完成或打开时已有缓存的情况下显示可复制的 `SHA256: <hex>`；点击立即更新走 `EnsureCachedAsync()`（等待预下载或自行下载），完成后再算一次 SHA256 并显示，然后才备份/安装。下载失败会删除 `.part`。
+- **回滚备份**：`BackupCurrentApp()` 在覆盖前把当前程序目录完整复制到 `%LOCALAPPDATA%\NVPanel\rollback\<当前版本>\`（只保留最近一次），更新脚本/离线安装脚本覆盖并重启；面板设置 Updates 卡片在检测到备份时显示“保留上一版本：vX”与“回滚到 vX”按钮，确认后运行隐藏 PowerShell 等待进程退出、把备份目录覆盖回程序目录并重启，`settings.json` 不受影响。
+- **更新通道**：`AppSettings.UpdateChannel` 默认 `stable`，可选 `preview`；`GetLatestAsync(channel)` 从 Atom 条目中筛选：带 `-` 后缀的 tag 视为预发布，stable 跳过；`UpdateInfo.Prerelease` 与 `VersionString` 保留后缀，版本比较先比数字版本，同核心版本时正式版优先于预发布版。`UpdateChannelChanged` 通过 `UpdatesSettingChanged` 事件让设置页按钮实时刷新。
+- **离线更新包**：面板设置“从文件安装更新包…”用 `FileOpenPicker`（`InitializeWithWindow`）选 zip，`PrepareOfflinePackageAsync()` 复制到 updates 目录、检查 zip 内存在 `NvPanel.exe` 与 `resources.pri`、读取 exe 文件版本并计算 SHA256；确认弹窗显示版本与 SHA256，确认后备份当前版本并复用 `StartApplyScript()`；原始 zip 不会被删除（脚本只删复制品与伴随 `.sha256`）。
+- **GitHub Actions**：`.github/workflows/ci.yml` 在 push/PR 到 `main` 时 `dotnet build -c Debug -r win-x64`；`.github/workflows/release.yml` 在 `v*` tag 推送时校验 tag 与 `NvPanel.csproj` 版本一致、调用 `scripts/build-release.ps1 -Version <tag>` 生成便携/kit/源码 zip、生成 `SHA256SUMS.txt` 并用 `softprops/action-gh-release@v2` 创建/更新 Release（tag 含 `-` 自动标为 prerelease）。带预发布后缀的 tag 会自动归入 Preview 通道。
+
+### 3.16 监控页（v1.9.3）
+
+- 侧边栏在“概览”下方新增 `NavMonitor`（Tag=`monitor`，`NavMonitorText`，图标 `E9D9`），始终显示；`MainWindow.CreatePages` / `_nav` / `SelectPage`（`_monitor.SetVisible`、`OnActivated`）已接入。
+- `MonitorHistory`：静态滚动缓存 `List<MonitorSample>`，`MainWindow.UpdateTelemetry()` 每次 NVAPI 刷新采样调用 `Record(t)`（暂停时不记录，180ms 内重复调用去重），按时间裁剪到 60 秒；样本包含温度、GPU/显存控制器/视频/总线占用、显存已用/总量/共享、核心/显存频率及各自可用标志，因此切换主题/语言重建页面不会丢失历史。
+- `MonitorPage`（`Views/MonitorPage.cs`）：任务管理器风格卡片布局——整行“GPU 利用率”卡（当前值、60 秒峰值、150px 图 + 四个引擎小指标）；2×2 网格：专用显存（固定上限=总显存，当前值/百分比/共享显存）、GPU 温度（0–100°C）、核心频率与显存频率（自动按观测最大值取整 1000/500/1000 步进放大）；页脚显示刷新间隔并订阅 `AppSettings.MonitoringChanged` 实时更新。
+- `HistoryGraph`：纯 WinUI 图形绘制（Canvas + Rectangle 网格 + Polygon 半透明面积 + Polyline 折线 + 最新点圆点 + max/half/now 文本标签），x 轴以最新采样时间为右端、固定 60 秒时间窗按样本时间戳布局，因此 0.5s/1s/2s 采样速率自适应点数；`SizeChanged` 时重绘，区域裁剪 `RectangleGeometry`。
+- 采样频率完全复用主窗口遥测 `DispatcherTimer`（`MonitoringSpeed`）；不新增额外 NVAPI 轮询。
+
+### 3.17 高级控制第一阶段（v1.9.3）
+
+- **权限门控**：`AppSettings.AdvancedMenuEnabled`（默认 `false`）与 `AdvancedMenuChanged` 事件；`PanelSettingsPage` 仅在 `Elevation.IsAdministrator()` 时渲染“高级菜单（实验性）”卡片及 `AdvancedMenuToggle`。`MainWindow.IsPageAvailable("advanced")` 要求“当前进程为管理员 && AdvancedMenuEnabled”；`ApplyVisibilitySettings` 控制 `NavAdvanced` 可见性；`OnVisibilityChanged` 在入口不可用时调用 `_advanced.StopAdvancedControls()` 并切回概览。`RevokeAdminAndRestart` 与 `App.OnLaunched`（非管理员启动）将 `AdvancedMenuEnabled` 复位为 false；主窗口 `Closed` 调用 `StopAdvancedControls()`，配合 `NvContext.RestoreFanOnExit()` 兜底恢复风扇自动。
+- **侧边栏**：`MainWindow.xaml` 在 `NavAbout`（驱动程序）下方新增 `NavAdvanced`（Tag=`advanced`，图标 `E7EF`，默认 `Collapsed`），文案“高级控制 / Advanced Controls”。
+- **AdvancedControlsPage**：权限与能力检测卡片（当前权限、FanCoolers、频率读取、功耗上限状态）；风扇卡片复用 `NvApi.SetFanManual` / `RestoreAutoFan`：手动滑块（按驱动 FanMinLevel/FanMaxLevel 限幅）+ 应用 + 恢复自动；温度曲线 4 节点 40/55/70/85°C（默认 30/45/70/100%，滑块 30–100%），启用后 `DispatcherTimer(2000ms)` 读取最新 `NvContext.Telemetry.TemperatureC` 做分段线性插值并写入手动档位，`NvContext.SetFanManualState(true,target)` 使现有 85°C 看门狗生效；`NvContext.FanAutoRestored` 或温度≥85°C/温度不可读时停止曲线并恢复自动；曲线仅本次运行有效不保存。频率卡片只读展示核心/显存/处理器频率与“视频引擎频率（NVENC/NVDEC）”（驱动未报告该时钟域时显示“驱动未报告”）；功耗卡片明确说明第一阶段尚未接入电源策略接口的读取/写入（“—”不是硬件检测结论），第二阶段再于支持的显卡（如 RTX 5060）实测接入。
+- **安全**：页面 `Unloaded` 与 `StopAdvancedControls()` 停止曲线并尝试 `RestoreAutoFan`；不支持 FanCoolers 的显卡（如本机 NVS 5400M）所有风扇控件禁用并显示结论。频率偏移与功耗策略写入未包含在本版本。
 
 ## 4. 跨显卡兼容策略与限制
 
@@ -363,7 +388,7 @@ NvContext（NVAPI 实例、最近一次遥测、Updated 事件）
   8. 配色方案（v1.4.0）：默认进入彩色配置；点击 NVIDIA 绿色块后界面全部图标块/强调色变绿（单色配置），点击“彩色配置”恢复蓝/橙/紫分类色；浅色+紫色单色配置下全部页面已验证。
   9. 采样速度与提权（v1.5.0）：切换“快速（0.5s/次）”验证 `MonitoringSpeed=fast`、页脚“每 0.5 秒”与定时器；验证权限徽章、提权按钮（真实点击会弹出 UAC，未自动化触发）；验证长方形显示图标。
   10. 系统托盘与管理员持久化（v1.6.0）：`WM_CLOSE` 与最小化后窗口隐藏且进程存活；托盘左键回调恢复窗口；右键弹出菜单读取到“打开主界面 / 退出”两项（真实鼠标点击因桌面悬浮窗干扰未自动化回放）；提权/撤销授权按钮与 `RunAsAdministrator` 持久化代码路径已编译验证，为避免弹出 UAC 未实际点击。
-  11. 主题过渡（v1.8.0）：浅色→深色与深色→浅色双向逐帧截图确认旧窗口快照与新主题交叉淡入淡出（中段为半透明叠化，无黑块/空白/发灰），约 2 秒完成；浅色下绿色→紫色主题色切换在过渡中段截图确认强调色/选中态/开关平滑插值，约 2 秒后完成并更新文案。
+  11. 主题过渡（v1.9.3）：浅色→深色与深色→浅色双向逐帧截图确认旧窗口快照与新主题交叉淡入淡出（中段为半透明叠化，无黑块/空白/发灰），约 2 秒完成；浅色下绿色→紫色主题色切换在过渡中段截图确认强调色/选中态/开关平滑插值，约 2 秒后完成并更新文案。
   12. 发布包：从 `dist\win-x64` 运行；从便携 zip 解压到带空格的路径运行；`CreateShortcut.cmd` 创建快捷方式。
   13. 清理：退出测试进程；确认系统分辨率为 1600×900@60、DVC 50%、无遗留测试配置、settings.json 为默认状态（English、深色、彩色配置 + NVIDIA 绿、正常采样 1s、标准权限、全部显示）。
 

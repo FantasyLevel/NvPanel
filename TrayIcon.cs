@@ -2,9 +2,24 @@ using System.Runtime.InteropServices;
 
 namespace NvPanel;
 
+/// <summary>Callbacks and state providers used to build the dynamic tray context menu.</summary>
+internal sealed class TrayMenuActions
+{
+    public required Action Open { get; init; }
+    public required Action OpenPanelSettings { get; init; }
+    public required Action ToggleMiniMonitor { get; init; }
+    public required Func<bool> MiniMonitorVisible { get; init; }
+    public required Action<string> SetThemeMode { get; init; }
+    public required Func<string> GetThemeMode { get; init; }
+    public required Action TogglePauseMonitoring { get; init; }
+    public required Func<bool> IsMonitoringPaused { get; init; }
+    public required Action CheckForUpdates { get; init; }
+    public required Action Exit { get; init; }
+}
+
 /// <summary>
-/// Win32 notification-area icon with a right-click menu (Open / Exit), used while the main window
-/// is hidden to the tray and keeps monitoring in the background.
+/// Win32 notification-area icon with a right-click menu (Open / Panel Settings / Mini Monitor /
+/// Theme / Pause monitoring / Check for updates / Exit), used while the main window is hidden to the tray.
 /// </summary>
 internal sealed class TrayIcon : IDisposable
 {
@@ -25,15 +40,23 @@ internal sealed class TrayIcon : IDisposable
 
     private const uint MF_STRING = 0x0000;
     private const uint MF_SEPARATOR = 0x0800;
+    private const uint MF_CHECKED = 0x0008;
+    private const uint MF_POPUP = 0x0010;
     private const uint TPM_RETURNCMD = 0x0100;
     private const uint TPM_RIGHTBUTTON = 0x0002;
     private const uint TPM_BOTTOMALIGN = 0x0020;
 
     private const int ID_OPEN = 1;
-    private const int ID_EXIT = 2;
+    private const int ID_SETTINGS = 2;
+    private const int ID_MINIBAR = 3;
+    private const int ID_PAUSE = 4;
+    private const int ID_CHECK_UPDATES = 5;
+    private const int ID_EXIT = 6;
+    private const int ID_THEME_AUTO = 101;
+    private const int ID_THEME_LIGHT = 102;
+    private const int ID_THEME_DARK = 103;
 
-    private readonly Action _onOpen;
-    private readonly Action _onExit;
+    private readonly TrayMenuActions _actions;
     private readonly string _className;
     private readonly WndProcDelegate _wndProc;
     private readonly IntPtr _hwnd;
@@ -44,10 +67,9 @@ internal sealed class TrayIcon : IDisposable
     private string _tooltip;
     private bool _disposed;
 
-    public TrayIcon(Action onOpen, Action onExit, string tooltip)
+    public TrayIcon(TrayMenuActions actions, string tooltip)
     {
-        _onOpen = onOpen;
-        _onExit = onExit;
+        _actions = actions;
         _tooltip = tooltip;
         _className = "NvPanelTray_" + Guid.NewGuid().ToString("N");
         _wndProc = WndProc;
@@ -153,7 +175,7 @@ internal sealed class TrayIcon : IDisposable
             }
             if (ev == WM_LBUTTONUP || ev == WM_LBUTTONDBLCLK)
             {
-                _onOpen();
+                _actions.Open();
                 return IntPtr.Zero;
             }
         }
@@ -171,7 +193,27 @@ internal sealed class TrayIcon : IDisposable
         if (_disposed) return;
         IntPtr menu = CreatePopupMenu();
         if (menu == IntPtr.Zero) return;
+
+        bool paused = _actions.IsMonitoringPaused();
+        bool miniVisible = _actions.MiniMonitorVisible();
+        string theme = _actions.GetThemeMode();
+
+        IntPtr themeMenu = CreatePopupMenu();
+        if (themeMenu != IntPtr.Zero)
+        {
+            AppendMenuW(themeMenu, MF_STRING | (theme == "auto" ? MF_CHECKED : 0), (UIntPtr)ID_THEME_AUTO, Loc.T("自动"));
+            AppendMenuW(themeMenu, MF_STRING | (theme == "light" ? MF_CHECKED : 0), (UIntPtr)ID_THEME_LIGHT, Loc.T("浅色"));
+            AppendMenuW(themeMenu, MF_STRING | (theme == "dark" ? MF_CHECKED : 0), (UIntPtr)ID_THEME_DARK, Loc.T("深色"));
+        }
+
         AppendMenuW(menu, MF_STRING, (UIntPtr)ID_OPEN, Loc.T("打开主界面"));
+        AppendMenuW(menu, MF_STRING, (UIntPtr)ID_SETTINGS, Loc.T("面板设置"));
+        AppendMenuW(menu, MF_STRING | (miniVisible ? MF_CHECKED : 0), (UIntPtr)ID_MINIBAR, Loc.T("显示迷你监控条"));
+        AppendMenuW(menu, MF_SEPARATOR, UIntPtr.Zero, null);
+        if (themeMenu != IntPtr.Zero)
+            AppendMenuW(menu, MF_POPUP, (UIntPtr)themeMenu.ToInt64(), Loc.T("主题模式"));
+        AppendMenuW(menu, MF_STRING | (paused ? MF_CHECKED : 0), (UIntPtr)ID_PAUSE, paused ? Loc.T("恢复监控") : Loc.T("暂停监控"));
+        AppendMenuW(menu, MF_STRING, (UIntPtr)ID_CHECK_UPDATES, Loc.T("检查更新…"));
         AppendMenuW(menu, MF_SEPARATOR, UIntPtr.Zero, null);
         AppendMenuW(menu, MF_STRING, (UIntPtr)ID_EXIT, Loc.T("退出"));
 
@@ -181,8 +223,18 @@ internal sealed class TrayIcon : IDisposable
         PostMessageW(hwnd, 0, IntPtr.Zero, IntPtr.Zero);
         DestroyMenu(menu);
 
-        if (cmd == ID_OPEN) _onOpen();
-        else if (cmd == ID_EXIT) _onExit();
+        switch (cmd)
+        {
+            case ID_OPEN: _actions.Open(); break;
+            case ID_SETTINGS: _actions.OpenPanelSettings(); break;
+            case ID_MINIBAR: _actions.ToggleMiniMonitor(); break;
+            case ID_PAUSE: _actions.TogglePauseMonitoring(); break;
+            case ID_CHECK_UPDATES: _actions.CheckForUpdates(); break;
+            case ID_EXIT: _actions.Exit(); break;
+            case ID_THEME_AUTO: _actions.SetThemeMode("auto"); break;
+            case ID_THEME_LIGHT: _actions.SetThemeMode("light"); break;
+            case ID_THEME_DARK: _actions.SetThemeMode("dark"); break;
+        }
     }
 
     [StructLayout(LayoutKind.Sequential)]

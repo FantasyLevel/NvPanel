@@ -13,6 +13,14 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        // Single instance first: a second launch restores the existing window and exits
+        // (no duplicate process and no unnecessary UAC prompt when an instance is already running).
+        if (!SingleInstance.TryAcquire())
+        {
+            Environment.Exit(0);
+            return;
+        }
+
         // The user opted in to administrator mode: request UAC elevation on every launch until revoked.
         if (AppSettings.Current.RunAsAdministrator && !Elevation.IsAdministrator())
         {
@@ -24,12 +32,9 @@ public partial class App : Application
             // UAC cancelled or failed: keep the setting and continue in standard mode.
         }
 
-        // Single instance: a second launch restores the existing window and exits.
-        if (!SingleInstance.TryAcquire())
-        {
-            Environment.Exit(0);
-            return;
-        }
+        // Administrator-only Advanced Controls stay hidden and disabled in standard mode until elevated again.
+        if (!Elevation.IsAdministrator() && AppSettings.Current.AdvancedMenuEnabled)
+            AppSettings.SetAdvancedMenuEnabled(false);
 
         bool startInTray = Environment.GetCommandLineArgs().Any(a => string.Equals(a, "--tray", StringComparison.OrdinalIgnoreCase));
         bool showWizard = !AppSettings.Current.SetupCompleted;

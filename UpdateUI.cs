@@ -1,11 +1,11 @@
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Windows.UI;
 
 namespace NvPanel;
 
-/// <summary>Update prompt / manual check dialogs shared by startup, Panel Settings and tray restore.</summary>
+/// <summary>Update prompt / manual check dialogs shared by startup, Panel Settings and the tray menu.</summary>
 public static class UpdateUI
 {
     private static bool _dialogOpen;
@@ -14,12 +14,13 @@ public static class UpdateUI
     {
         if (root == null) return;
         if (!manual && AppSettings.Current.UpdatesDisabled) return;
+        if (manual && _dialogOpen) return;
 
         UpdateInfo? info = null;
         string? error = null;
         try
         {
-            info = await UpdateService.GetLatestAsync();
+            info = await UpdateService.GetLatestAsync(AppSettings.Current.UpdateChannel);
         }
         catch (Exception ex)
         {
@@ -41,7 +42,7 @@ public static class UpdateUI
         if (!manual && string.Equals(AppSettings.Current.IgnoredVersion, info.VersionString, StringComparison.OrdinalIgnoreCase))
             return;
 
-        if (!UpdateService.IsNewer(info.Version, UpdateService.CurrentVersion))
+        if (!UpdateService.IsNewer(info))
         {
             if (manual)
                 await ShowMessageAsync(root, Loc.T("已是最新版本"), Loc.F("当前已是最新版本（v{0}）。", UpdateService.CurrentVersionString));
@@ -72,7 +73,7 @@ public static class UpdateUI
         if (_dialogOpen) return;
         _dialogOpen = true;
 
-        var content = new StackPanel { Spacing = 10, MinWidth = 420 };
+        var content = new StackPanel { Spacing = 9, MinWidth = 430 };
         content.Children.Add(new TextBlock
         {
             Text = Loc.F("当前版本：v{0}    最新版本：v{1}", UpdateService.CurrentVersionString, info.VersionString),
@@ -88,7 +89,7 @@ public static class UpdateUI
         {
             content.Children.Add(new ScrollViewer
             {
-                MaxHeight = 210,
+                MaxHeight = 200,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 Content = new TextBlock
                 {
@@ -126,6 +127,15 @@ public static class UpdateUI
             Value = 0,
             Visibility = Visibility.Collapsed,
         };
+        var shaText = new TextBlock
+        {
+            Text = "",
+            FontSize = 10.5,
+            Foreground = Palette.TextTertiary,
+            TextWrapping = TextWrapping.Wrap,
+            IsTextSelectionEnabled = true,
+            Visibility = Visibility.Collapsed,
+        };
         var disableCheck = new CheckBox
         {
             Content = Loc.T("不再检查更新"),
@@ -134,6 +144,7 @@ public static class UpdateUI
         };
         content.Children.Add(status);
         content.Children.Add(progress);
+        content.Children.Add(shaText);
         content.Children.Add(disableCheck);
 
         var dialog = new ContentDialog
@@ -147,6 +158,27 @@ public static class UpdateUI
             XamlRoot = root,
         };
         bool downloading = false;
+        bool dialogClosed = false;
+
+        // Cached copy (from a previous prefetch or earlier prompt) is verified by SHA256 before offering it.
+        if (info.PortableAssetUrl != null)
+        {
+            if (UpdateService.IsCacheValid(info))
+            {
+                string sha = UpdateService.ComputeSha256(UpdateService.GetCacheZipPath(info));
+                status.Text = Loc.T("更新已下载并通过 SHA256 校验，可立即安装。");
+                status.Visibility = Visibility.Visible;
+                shaText.Text = "SHA256: " + sha;
+                shaText.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                UpdateService.StartPrefetch(info);
+                status.Text = Loc.T("正在后台下载更新包…");
+                status.Visibility = Visibility.Visible;
+                _ = WatchPrefetchAsync(info, status, shaText, dialog.DispatcherQueue, () => dialogClosed);
+            }
+        }
 
         dialog.PrimaryButtonClick += async (_, args) =>
         {
@@ -158,6 +190,7 @@ public static class UpdateUI
                 if (string.IsNullOrEmpty(info.PortableAssetUrl))
                 {
                     status.Visibility = Visibility.Visible;
+                    status.Foreground = Palette.TextSecondary;
                     status.Text = Loc.T("此版本没有便携包，已打开 Release 页面。");
                     try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(info.HtmlUrl) { UseShellExecute = true }); } catch { }
                     return;
@@ -165,21 +198,32 @@ public static class UpdateUI
                 downloading = true;
                 status.Visibility = Visibility.Visible;
                 status.Foreground = Palette.TextSecondary;
-                status.Text = Loc.F("正在下载 v{0}…", info.VersionString);
                 progress.Visibility = Visibility.Visible;
                 progress.Value = 0;
+                progress.IsIndeterminate = true;
+                status.Text = Loc.T("正在准备更新…");
 
-                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NVPanel", "updates");
-                Directory.CreateDirectory(dir);
-                string zip = Path.Combine(dir, $"NVPanel-{info.VersionString}-win-x64-portable.zip");
                 var prog = new Progress<double>(p =>
                 {
                     progress.IsIndeterminate = false;
                     progress.Value = Math.Clamp(p, 0, 1) * 100;
                 });
-                await UpdateService.DownloadAsync(info.PortableAssetUrl, zip, prog);
-                status.Text = Loc.T("更新已下载，正在重启安装…");
+                string zip = await UpdateService.EnsureCachedAsync(info, prog, () =>
+                {
+                    progress.IsIndeterminate = true;
+                    status.Text = Loc.T("正在等待后台下载完成…");
+                });
+
+                string sha = await Task.Run(() => UpdateService.ComputeSha256(zip));
+                progress.IsIndeterminate = false;
                 progress.Value = 100;
+                shaText.Text = "SHA256: " + sha;
+                shaText.Visibility = Visibility.Visible;
+                status.Text = Loc.T("SHA256 校验通过，正在备份当前版本以便回滚…");
+
+                await Task.Run(() => UpdateService.BackupCurrentApp(UpdateService.CurrentVersionString));
+
+                status.Text = Loc.T("更新已下载，正在重启安装…");
                 UpdateService.StartApplyScript(zip);
                 dialog.Hide();
                 await Task.Delay(250);
@@ -188,6 +232,7 @@ public static class UpdateUI
             catch (Exception ex)
             {
                 downloading = false;
+                progress.Visibility = Visibility.Collapsed;
                 status.Visibility = Visibility.Visible;
                 status.Foreground = Palette.Red;
                 status.Text = Loc.F("更新失败：{0}", ex.Message);
@@ -201,11 +246,33 @@ public static class UpdateUI
         dialog.SecondaryButtonClick += (_, _) => AppSettings.SetIgnoredVersion(info.VersionString);
         dialog.Closed += (_, _) =>
         {
-            if (disableCheck.IsChecked == true) AppSettings.SetUpdatesDisabled(true);
+            dialogClosed = true;
+            // Keep the setting in sync with the checkbox in both directions (a manual check can show
+            // this dialog even when automatic checks were disabled, and the user may re-enable them).
+            AppSettings.SetUpdatesDisabled(disableCheck.IsChecked == true);
             _dialogOpen = false;
         };
 
         try { await dialog.ShowAsync(); }
         catch { _dialogOpen = false; }
+    }
+
+    private static async Task WatchPrefetchAsync(UpdateInfo info, TextBlock status, TextBlock shaText, DispatcherQueue queue, Func<bool> isClosed)
+    {
+        string? zip = await UpdateService.WaitForPrefetchAsync(info);
+        if (zip == null || !File.Exists(zip) || isClosed()) return;
+        try
+        {
+            string sha = await Task.Run(() => UpdateService.ComputeSha256(zip));
+            queue.TryEnqueue(() =>
+            {
+                if (isClosed()) return;
+                status.Text = Loc.T("更新包已在后台下载完成，可立即安装。");
+                status.Foreground = Palette.TextSecondary;
+                shaText.Text = "SHA256: " + sha;
+                shaText.Visibility = Visibility.Visible;
+            });
+        }
+        catch { }
     }
 }

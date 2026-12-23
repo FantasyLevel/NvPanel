@@ -122,7 +122,7 @@ public sealed class AboutPage : UserControl
         tools.Children.Add(btnRow);
         _copyStatus.Margin = new Thickness(2, 8, 0, 0);
         tools.Children.Add(_copyStatus);
-        var note = Ui.T("NV Panel 1.8.0 · 第三方界面，通过 NVIDIA 显卡驱动自带的 NVAPI 读取和修改设置，与 NVIDIA 官方无关。所有 3D 设置都写入驱动原有的配置数据库，卸载本程序不会影响已保存的设置。", 11.5, Palette.TextTertiary);
+        var note = Ui.T("NV Panel 1.9.3 · 第三方界面，通过 NVIDIA 显卡驱动自带的 NVAPI 读取和修改设置，与 NVIDIA 官方无关。所有 3D 设置都写入驱动原有的配置数据库，卸载本程序不会影响已保存的设置。", 11.5, Palette.TextTertiary);
         note.Margin = new Thickness(0, 10, 0, 0);
         tools.Children.Add(note);
         page.Children.Add(Ui.Card(tools, new Thickness(20, 16, 20, 18)));

@@ -21,6 +21,12 @@ public sealed class AppSettings
     public bool UpdatesDisabled { get; set; }
     /// <summary>Version string (e.g. "1.8.0") the user chose to ignore for update prompts.</summary>
     public string IgnoredVersion { get; set; } = "";
+    /// <summary>"stable" (default) or "preview" update channel.</summary>
+    public string UpdateChannel { get; set; } = "stable";
+    /// <summary>Whether the optional always-on-top desktop mini monitor bar is shown.</summary>
+    public bool ShowMiniMonitor { get; set; }
+    /// <summary>Experimental administrator-only Advanced Controls page (hidden by default).</summary>
+    public bool AdvancedMenuEnabled { get; set; }
     public bool ShowOverviewStats { get; set; } = true;
     public bool ShowDisplayCard { get; set; } = true;
     public bool ShowQuickActions { get; set; } = true;
@@ -41,6 +47,9 @@ public sealed class AppSettings
     public static event Action? VisibilityChanged;
     public static event Action? ThemeChanged;
     public static event Action? MonitoringChanged;
+    public static event Action? UpdatesSettingChanged;
+    public static event Action? MiniMonitorChanged;
+    public static event Action? AdvancedMenuChanged;
 
     private static AppSettings Load()
     {
@@ -54,6 +63,7 @@ public sealed class AppSettings
                     if (loaded.Language != "en-US" && loaded.Language != "zh-CN") loaded.Language = "en-US";
                     if (loaded.ThemeMode != "auto" && loaded.ThemeMode != "light" && loaded.ThemeMode != "dark") loaded.ThemeMode = "dark";
                     if (loaded.MonitoringSpeed != "slow" && loaded.MonitoringSpeed != "normal" && loaded.MonitoringSpeed != "fast") loaded.MonitoringSpeed = "normal";
+                    if (loaded.UpdateChannel != "stable" && loaded.UpdateChannel != "preview") loaded.UpdateChannel = "stable";
                     if (!ThemeManager.IsValidHexColor(loaded.AccentColor)) loaded.AccentColor = "#76B900";
                     return loaded;
                 }
@@ -151,6 +161,7 @@ public sealed class AppSettings
         if (Current.UpdatesDisabled == value) return;
         Current.UpdatesDisabled = value;
         Save();
+        UpdatesSettingChanged?.Invoke();
     }
 
     public static void SetIgnoredVersion(string version)
@@ -159,6 +170,32 @@ public sealed class AppSettings
         if (Current.IgnoredVersion == version) return;
         Current.IgnoredVersion = version;
         Save();
+        UpdatesSettingChanged?.Invoke();
+    }
+
+    public static void SetUpdateChannel(string channel)
+    {
+        channel = channel == "preview" ? "preview" : "stable";
+        if (Current.UpdateChannel == channel) return;
+        Current.UpdateChannel = channel;
+        Save();
+        UpdatesSettingChanged?.Invoke();
+    }
+
+    public static void SetShowMiniMonitor(bool value)
+    {
+        if (Current.ShowMiniMonitor == value) return;
+        Current.ShowMiniMonitor = value;
+        Save();
+        MiniMonitorChanged?.Invoke();
+    }
+
+    public static void SetAdvancedMenuEnabled(bool value)
+    {
+        if (Current.AdvancedMenuEnabled == value) return;
+        Current.AdvancedMenuEnabled = value;
+        Save();
+        AdvancedMenuChanged?.Invoke();
     }
 
     /// <summary>Applies all first-run wizard choices, marks setup complete and saves.</summary>
@@ -182,5 +219,8 @@ public sealed class AppSettings
         VisibilityChanged?.Invoke();
         ThemeChanged?.Invoke();
         MonitoringChanged?.Invoke();
+        UpdatesSettingChanged?.Invoke();
+        MiniMonitorChanged?.Invoke();
+        AdvancedMenuChanged?.Invoke();
     }
 }

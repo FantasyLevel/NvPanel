@@ -1,0 +1,89 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Validate tag version against NvPanel.csproj
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ($tag -notmatch '^v') { $tag = "v" + $tag }
+          $version = $tag.TrimStart('v')
+          [xml]$csproj = Get-Content .\NvPanel.csproj
+          $projVersion = @($csproj.Project.PropertyGroup.Version)[0]
+          if ($version -ne $projVersion -and -not $version.StartsWith("$projVersion-")) {
+            throw "Tag version '$version' does not match NvPanel.csproj <Version> '$projVersion'. Bump the version first."
+          }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Check if the release already exists
+        id: existing
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ steps.ver.outputs.tag }}"
+          gh release view $tag --repo "${{ github.repository }}" *> $null
+          if ($LASTEXITCODE -eq 0) {
+            "exists=true" >> $env:GITHUB_OUTPUT
+            Write-Host "Release $tag already exists; skipping automated build/publish."
+          } else {
+            "exists=false" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Build portable / kit / source packages
+        if: steps.existing.outputs.exists != 'true'
+        shell: pwsh
+        run: |
+          .\scripts\build-release.ps1 -DotNet dotnet -Version "${{ steps.ver.outputs.version }}"
+
+      - name: Generate SHA256 checksums
+        if: steps.existing.outputs.exists != 'true'
+        shell: pwsh
+        run: |
+          Get-ChildItem .\release -Filter *.zip | Sort-Object Name | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)"
+          } | Set-Content .\release\SHA256SUMS.txt -Encoding ascii
+          Get-Content .\release\SHA256SUMS.txt
+
+      - name: Prepare release notes
+        if: steps.existing.outputs.exists != 'true'
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.ver.outputs.tag }}"
+          $file = "docs/releases/$tag.md"
+          if (Test-Path $file) { Copy-Item $file release-notes.md } else { Set-Content release-notes.md "NV Panel $tag" }
+
+      - name: Publish GitHub Release
+        if: steps.existing.outputs.exists != 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: NV Panel ${{ steps.ver.outputs.tag }}
+          body_path: release-notes.md
+          prerelease: ${{ contains(steps.ver.outputs.tag, '-') }}
+          files: |
+            release/NVPanel-*-win-x64-portable.zip
+            release/NVPanel-*-kit.zip
+            release/NVPanel-*-source.zip
+            release/SHA256SUMS.txt

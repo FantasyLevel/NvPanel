@@ -49,6 +49,12 @@
                                 <TextBlock x:Name="NavOverviewText" Text="概览" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
+                        <Button x:Name="NavMonitor" Tag="monitor" Click="OnNavClick" Style="{StaticResource NavButtonStyle}">
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <FontIcon Glyph="&#xE9D9;" FontSize="16" />
+                                <TextBlock x:Name="NavMonitorText" Text="监控" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
                         <Button x:Name="NavDisplay" Tag="display" Click="OnNavClick" Style="{StaticResource NavButtonStyle}">
                             <StackPanel Orientation="Horizontal" Spacing="12">
                                 <FontIcon Glyph="&#xE7F4;" FontSize="16" />
@@ -66,6 +72,12 @@
                             <StackPanel Orientation="Horizontal" Spacing="12">
                                 <FontIcon Glyph="&#xE946;" FontSize="16" />
                                 <TextBlock x:Name="NavAboutText" Text="驱动程序" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="NavAdvanced" Tag="advanced" Click="OnNavClick" Style="{StaticResource NavButtonStyle}" Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <FontIcon Glyph="&#xE7EF;" FontSize="16" />
+                                <TextBlock x:Name="NavAdvancedText" Text="高级控制" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
                         <Border x:Name="NavDivider" Height="1" Background="#14FFFFFF" Margin="6,6,6,4" />
@@ -86,7 +98,7 @@
                             <TextBlock x:Name="SideTempText" Text="温度 —" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
                             <TextBlock x:Name="SideUtilText" Text="GPU 占用 —" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
                             <Border x:Name="SideStatusDivider" Height="1" Background="#14FFFFFF" Margin="0,2,0,2" />
-                            <TextBlock x:Name="SideFooterText" Text="v1.8.0 · 实时监控（每 1 秒）" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" />
+                            <TextBlock x:Name="SideFooterText" Text="v1.9.3 · 实时监控（每 1 秒）" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" />
                         </StackPanel>
                     </Border>
                 </Grid>

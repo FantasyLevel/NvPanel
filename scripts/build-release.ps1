@@ -1,7 +1,7 @@
 ﻿param(
     [string]$DotNet = 'dotnet',
     [string]$Runtime = 'win-x64',
-    [string]$Version = '1.8.0',
+    [string]$Version = '1.9.3',
     [string]$ReleaseDir = 'release',
     [switch]$SkipPublish
 )
@@ -58,7 +58,7 @@ Set-Content -LiteralPath (Join-Path $portableDir '开始使用.txt') -Value $gui
 Write-Host "==> assemble source folder" -ForegroundColor Cyan
 New-Item -ItemType Directory -Force -Path (Join-Path $sourceDir 'NvPanel') | Out-Null
 $srcRoot = Join-Path $sourceDir 'NvPanel'
-$rootFiles = @('NvPanel.csproj', 'app.manifest', 'App.xaml', 'App.xaml.cs', 'AppSettings.cs', 'Elevation.cs', 'Loc.cs', 'MainWindow.xaml', 'MainWindow.xaml.cs', 'NvContext.cs', 'ThemeManager.cs', 'TrayIcon.cs', 'WindowSnapshot.cs', 'StartupManager.cs', 'SingleInstance.cs', 'UpdateService.cs', 'UpdateUI.cs', 'SetupWizard.cs', 'Ui.cs', 'README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md', '.gitignore')
+$rootFiles = @('NvPanel.csproj', 'app.manifest', 'App.xaml', 'App.xaml.cs', 'AppSettings.cs', 'Elevation.cs', 'Loc.cs', 'MainWindow.xaml', 'MainWindow.xaml.cs', 'NvContext.cs', 'ThemeManager.cs', 'TrayIcon.cs', 'WindowSnapshot.cs', 'StartupManager.cs', 'SingleInstance.cs', 'UpdateService.cs', 'UpdateUI.cs', 'SetupWizard.cs', 'MiniMonitorWindow.cs', 'MonitorHistory.cs', 'Ui.cs', 'README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md', '.gitignore')
 foreach ($f in $rootFiles) { Copy-Item -LiteralPath (Join-Path $root $f) -Destination $srcRoot -Force }
 foreach ($d in @('Assets', 'Core', 'Views', 'docs', 'scripts')) {
     Copy-Item -LiteralPath (Join-Path $root $d) -Destination (Join-Path $srcRoot $d) -Recurse -Force

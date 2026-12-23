@@ -1,8 +1,9 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
-using System.Text.Json;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
@@ -16,22 +17,49 @@ public sealed record UpdateInfo(
     string Body,
     string HtmlUrl,
     string? PortableAssetUrl,
-    long AssetSize);
+    long AssetSize,
+    bool Prerelease);
 
-/// <summary>Checks GitHub Releases for newer versions and downloads / applies the portable update package.</summary>
+/// <summary>
+/// Checks GitHub Releases for newer versions (Atom feed, no API rate limits), caches updates silently,
+/// verifies SHA256, applies portable updates with a rollback backup, and supports offline update packages.
+/// </summary>
 public static class UpdateService
 {
     private const string RepoUrl = "https://github.com/FantasyLevel/NvPanel";
     private const string ReleasesAtomUrl = RepoUrl + "/releases.atom";
+    private static readonly XNamespace AtomNs = "http://www.w3.org/2005/Atom";
 
     public static Version CurrentVersion => Normalize(Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0));
-    public static string CurrentVersionString => Format(CurrentVersion);
+
+    public static string CurrentVersionString
+    {
+        get
+        {
+            var info = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+            if (!string.IsNullOrWhiteSpace(info))
+            {
+                string v = info.Split('+')[0].Trim();
+                if (v.Length > 0 && char.IsDigit(v[0])) return v;
+            }
+            return Format(CurrentVersion);
+        }
+    }
 
     private static Version Normalize(Version v) => new(Math.Max(0, v.Major), Math.Max(0, v.Minor), Math.Max(0, v.Build));
 
     private static string Format(Version v) => $"{v.Major}.{v.Minor}.{v.Build}";
 
-    public static bool IsNewer(Version candidate, Version current) => Normalize(candidate).CompareTo(Normalize(current)) > 0;
+    public static bool IsNewer(UpdateInfo candidate)
+    {
+        int cmp = candidate.Version.CompareTo(CurrentVersion);
+        if (cmp != 0) return cmp > 0;
+        bool currentPre = CurrentVersionString.Contains('-');
+        if (currentPre && !candidate.Prerelease) return true; // stable final beats prerelease of the same core version
+        if (currentPre && candidate.Prerelease)
+            return !string.Equals(candidate.VersionString, CurrentVersionString, StringComparison.OrdinalIgnoreCase);
+        return false;
+    }
 
     private static HttpClient CreateClient(TimeSpan timeout, bool acceptJson)
     {
@@ -51,7 +79,23 @@ public static class UpdateService
         return client;
     }
 
-    public static async Task<UpdateInfo?> GetLatestAsync(CancellationToken ct = default)
+    private static bool TryParseTag(string tag, out Version core, out bool prerelease, out string versionString)
+    {
+        versionString = tag.Trim().TrimStart('v', 'V');
+        string corePart = versionString;
+        int dash = versionString.IndexOf('-');
+        prerelease = dash >= 0;
+        if (prerelease) corePart = versionString[..dash];
+        if (Version.TryParse(corePart, out var parsed))
+        {
+            core = Normalize(parsed);
+            return true;
+        }
+        core = new Version(0, 0, 0);
+        return false;
+    }
+
+    public static async Task<UpdateInfo?> GetLatestAsync(string channel = "stable", CancellationToken ct = default)
     {
         // Use the public Atom feed for releases instead of the REST API: unauthenticated API calls are limited
         // to 60/hour per IP, which is easy to hit behind shared NAT / proxies.
@@ -61,43 +105,46 @@ public static class UpdateService
         string feedUrl = ReleasesAtomUrl + "?t=" + DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         string xml = await http.GetStringAsync(feedUrl, ct);
         var doc = XDocument.Parse(xml);
-        XNamespace ns = "http://www.w3.org/2005/Atom";
-        var entry = doc.Root?.Elements(ns + "entry").FirstOrDefault();
-        if (entry == null) return null;
+        var entries = doc.Root?.Elements(AtomNs + "entry");
+        if (entries == null) return null;
 
-        string? tag = null;
-        string? link = entry.Element(ns + "link")?.Attribute("href")?.Value;
-        if (!string.IsNullOrEmpty(link))
+        foreach (var entry in entries)
         {
-            int idx = link.IndexOf("/releases/tag/", StringComparison.Ordinal);
-            if (idx >= 0) tag = link[(idx + "/releases/tag/".Length)..].Split('?', '#')[0];
+            string? tag = null;
+            string? link = entry.Element(AtomNs + "link")?.Attribute("href")?.Value;
+            if (!string.IsNullOrEmpty(link))
+            {
+                int idx = link.IndexOf("/releases/tag/", StringComparison.Ordinal);
+                if (idx >= 0) tag = link[(idx + "/releases/tag/".Length)..].Split('?', '#')[0];
+            }
+            if (string.IsNullOrEmpty(tag))
+            {
+                string id = entry.Element(AtomNs + "id")?.Value ?? "";
+                int slash = id.LastIndexOf('/');
+                if (slash >= 0) tag = id[(slash + 1)..];
+            }
+            if (string.IsNullOrEmpty(tag) || !TryParseTag(tag, out var ver, out bool pre, out string versionString)) continue;
+            if (channel != "preview" && pre) continue;
+
+            string htmlUrl = $"{RepoUrl}/releases/tag/{Uri.EscapeDataString(tag)}";
+            string body = HtmlToText(entry.Element(AtomNs + "content")?.Value ?? "");
+            if (body.Length > 3000) body = body[..3000] + "…";
+
+            string assetUrl = $"{RepoUrl}/releases/download/{Uri.EscapeDataString(tag)}/NVPanel-{versionString}-win-x64-portable.zip";
+            bool hasAsset = await UrlExistsAsync(assetUrl, ct);
+
+            return new UpdateInfo(
+                ver,
+                versionString,
+                tag,
+                entry.Element(AtomNs + "title")?.Value ?? ("NV Panel " + tag),
+                body,
+                htmlUrl,
+                hasAsset ? assetUrl : null,
+                0,
+                pre);
         }
-        if (string.IsNullOrEmpty(tag))
-        {
-            string id = entry.Element(ns + "id")?.Value ?? "";
-            int slash = id.LastIndexOf('/');
-            if (slash >= 0) tag = id[(slash + 1)..];
-        }
-        if (string.IsNullOrEmpty(tag) || !Version.TryParse(tag.TrimStart('v', 'V'), out var ver)) return null;
-        ver = Normalize(ver);
-
-        string versionString = Format(ver);
-        string htmlUrl = $"{RepoUrl}/releases/tag/{Uri.EscapeDataString(tag)}";
-        string body = HtmlToText(entry.Element(ns + "content")?.Value ?? "");
-        if (body.Length > 3000) body = body[..3000] + "…";
-
-        string assetUrl = $"{RepoUrl}/releases/download/{Uri.EscapeDataString(tag)}/NVPanel-{versionString}-win-x64-portable.zip";
-        bool hasAsset = await UrlExistsAsync(assetUrl, ct);
-
-        return new UpdateInfo(
-            ver,
-            versionString,
-            tag,
-            entry.Element(ns + "title")?.Value ?? ("NV Panel " + tag),
-            body,
-            htmlUrl,
-            hasAsset ? assetUrl : null,
-            0);
+        return null;
     }
 
     private static string HtmlToText(string html)
@@ -143,13 +190,129 @@ public static class UpdateService
         }
     }
 
+    // ---------- update cache, prefetch, SHA256 ----------
+
+    public static string UpdatesDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NVPanel", "updates");
+    public static string CacheDir => Path.Combine(UpdatesDir, "cache");
+
+    public static string GetCacheZipPath(UpdateInfo info) => Path.Combine(CacheDir, $"NVPanel-{info.VersionString}-win-x64-portable.zip");
+    public static string GetShaPath(string zipPath) => zipPath + ".sha256";
+
+    public static string ComputeSha256(string path)
+    {
+        using var sha = SHA256.Create();
+        using var fs = File.OpenRead(path);
+        return Convert.ToHexString(sha.ComputeHash(fs)).ToLowerInvariant();
+    }
+
+    public static bool IsCacheValid(UpdateInfo info)
+    {
+        try
+        {
+            string zip = GetCacheZipPath(info);
+            string shaPath = GetShaPath(zip);
+            if (!File.Exists(zip) || !File.Exists(shaPath)) return false;
+            string expected = File.ReadAllText(shaPath).Trim();
+            if (expected.Length != 64) return false;
+            return string.Equals(expected, ComputeSha256(zip), StringComparison.OrdinalIgnoreCase);
+        }
+        catch { return false; }
+    }
+
+    public static string? GetCachedPath(UpdateInfo info) => IsCacheValid(info) ? GetCacheZipPath(info) : null;
+
+    private static readonly object PrefetchSync = new();
+    private static Task<string?>? _prefetchTask;
+    private static string? _prefetchVersion;
+
+    public static bool IsPrefetching(UpdateInfo info)
+    {
+        lock (PrefetchSync)
+            return _prefetchTask != null && !_prefetchTask.IsCompleted && _prefetchVersion == info.VersionString;
+    }
+
+    public static void StartPrefetch(UpdateInfo info)
+    {
+        if (info.PortableAssetUrl == null || IsCacheValid(info)) return;
+        lock (PrefetchSync)
+        {
+            if (_prefetchTask != null && !_prefetchTask.IsCompleted && _prefetchVersion == info.VersionString) return;
+            _prefetchVersion = info.VersionString;
+            _prefetchTask = Task.Run(async () =>
+            {
+                try { return await DownloadToCacheAsync(info, null, CancellationToken.None); }
+                catch { return null; }
+            });
+        }
+    }
+
+    public static async Task<string?> WaitForPrefetchAsync(UpdateInfo info)
+    {
+        Task<string?>? task;
+        lock (PrefetchSync)
+            task = _prefetchVersion == info.VersionString ? _prefetchTask : null;
+        if (task == null) return null;
+        try { return await task; }
+        catch { return null; }
+    }
+
+    public static async Task<string> DownloadToCacheAsync(UpdateInfo info, IProgress<double>? progress, CancellationToken ct = default)
+    {
+        if (string.IsNullOrEmpty(info.PortableAssetUrl))
+            throw new InvalidOperationException(Loc.T("此版本没有便携包，已打开 Release 页面。"));
+        Directory.CreateDirectory(CacheDir);
+        string zip = GetCacheZipPath(info);
+        if (IsCacheValid(info))
+        {
+            progress?.Report(1);
+            return zip;
+        }
+        string part = zip + ".part";
+        try
+        {
+            await DownloadAsync(info.PortableAssetUrl, part, progress, ct);
+            string sha = ComputeSha256(part);
+            if (File.Exists(zip)) File.Delete(zip);
+            File.Move(part, zip);
+            File.WriteAllText(GetShaPath(zip), sha);
+        }
+        catch
+        {
+            try { if (File.Exists(part)) File.Delete(part); } catch { }
+            throw;
+        }
+        progress?.Report(1);
+        return zip;
+    }
+
+    public static async Task<string> EnsureCachedAsync(UpdateInfo info, IProgress<double>? progress, Action? onWaitingForPrefetch = null, CancellationToken ct = default)
+    {
+        if (IsCacheValid(info))
+        {
+            progress?.Report(1);
+            return GetCacheZipPath(info);
+        }
+        if (IsPrefetching(info))
+        {
+            onWaitingForPrefetch?.Invoke();
+            string? prefetched = await WaitForPrefetchAsync(info);
+            if (!string.IsNullOrEmpty(prefetched) && File.Exists(prefetched) && IsCacheValid(info))
+            {
+                progress?.Report(1);
+                return prefetched;
+            }
+        }
+        return await DownloadToCacheAsync(info, progress, ct);
+    }
+
+    // ---------- apply / rollback / offline packages ----------
+
     /// <summary>Starts a hidden PowerShell helper that waits for this process to exit, extracts the zip over the app folder and relaunches it.</summary>
     public static void StartApplyScript(string zipPath)
     {
-        string? exe = Environment.ProcessPath;
-        if (string.IsNullOrEmpty(exe)) throw new InvalidOperationException(Loc.T("无法确定当前程序路径。"));
+        string exe = Environment.ProcessPath ?? throw new InvalidOperationException(Loc.T("无法确定当前程序路径。"));
         string targetDir = Path.GetDirectoryName(exe) ?? AppContext.BaseDirectory;
-        string workDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NVPanel", "updates");
+        string workDir = UpdatesDir;
         Directory.CreateDirectory(workDir);
         string scriptPath = Path.Combine(workDir, "apply-update.ps1");
         const string script = """
@@ -170,9 +333,119 @@ try {
 }
 Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath ($zip + '.sha256') -Force -ErrorAction SilentlyContinue
 """;
         File.WriteAllText(scriptPath, script, new System.Text.UTF8Encoding(false));
+        StartHiddenPowerShell(scriptPath,
+            ("-pidToWait", Environment.ProcessId.ToString()),
+            ("-zip", zipPath),
+            ("-target", targetDir),
+            ("-exe", exe));
+    }
 
+    public static string RollbackRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NVPanel", "rollback");
+
+    public static (string Version, string Path)? GetRollbackInfo()
+    {
+        try
+        {
+            if (!Directory.Exists(RollbackRoot)) return null;
+            foreach (string dir in Directory.GetDirectories(RollbackRoot).OrderByDescending(Directory.GetLastWriteTimeUtc))
+            {
+                if (File.Exists(Path.Combine(dir, "NvPanel.exe")))
+                    return (Path.GetFileName(dir), dir);
+            }
+        }
+        catch { }
+        return null;
+    }
+
+    /// <summary>Copies the whole current app folder (excluding nothing inside it) into %LOCALAPPDATA%\NVPanel\rollback\&lt;version&gt;.</summary>
+    public static bool BackupCurrentApp(string currentVersion)
+    {
+        try
+        {
+            string? exe = Environment.ProcessPath;
+            if (string.IsNullOrEmpty(exe)) return false;
+            string src = Path.GetDirectoryName(exe) ?? AppContext.BaseDirectory;
+            if (Directory.Exists(RollbackRoot)) Directory.Delete(RollbackRoot, true);
+            string safe = string.Concat(currentVersion.Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch));
+            if (string.IsNullOrWhiteSpace(safe)) safe = "previous";
+            string dst = Path.Combine(RollbackRoot, safe);
+            CopyDirectory(src, dst);
+            return File.Exists(Path.Combine(dst, "NvPanel.exe"));
+        }
+        catch { return false; }
+    }
+
+    private static void CopyDirectory(string src, string dst)
+    {
+        Directory.CreateDirectory(dst);
+        foreach (string file in Directory.GetFiles(src))
+            File.Copy(file, Path.Combine(dst, Path.GetFileName(file)), true);
+        foreach (string dir in Directory.GetDirectories(src))
+            CopyDirectory(dir, Path.Combine(dst, Path.GetFileName(dir)));
+    }
+
+    /// <summary>Restores the saved previous app version over the current app folder and relaunches it; settings stay untouched.</summary>
+    public static void StartRollbackScript(string backupDir)
+    {
+        string exe = Environment.ProcessPath ?? throw new InvalidOperationException(Loc.T("无法确定当前程序路径。"));
+        string targetDir = Path.GetDirectoryName(exe) ?? AppContext.BaseDirectory;
+        string workDir = UpdatesDir;
+        Directory.CreateDirectory(workDir);
+        string scriptPath = Path.Combine(workDir, "apply-rollback.ps1");
+        const string script = """
+param([int]$pidToWait, [string]$backup, [string]$target, [string]$exe)
+$ErrorActionPreference = 'Stop'
+try { Wait-Process -Id $pidToWait -Timeout 30 -ErrorAction SilentlyContinue } catch { }
+Start-Sleep -Milliseconds 600
+Copy-Item -Path (Join-Path $backup '*') -Destination $target -Recurse -Force
+Start-Process -FilePath $exe -WorkingDirectory $target
+""";
+        File.WriteAllText(scriptPath, script, new System.Text.UTF8Encoding(false));
+        StartHiddenPowerShell(scriptPath,
+            ("-pidToWait", Environment.ProcessId.ToString()),
+            ("-backup", backupDir),
+            ("-target", targetDir),
+            ("-exe", exe));
+    }
+
+    /// <summary>Copies an offline portable zip into the updates folder, validates it and returns its version and SHA256.</summary>
+    public static async Task<(string Version, string ZipPath, string Sha256, bool SameAsCurrent)> PrepareOfflinePackageAsync(string sourceZip)
+    {
+        if (!File.Exists(sourceZip))
+            throw new FileNotFoundException(Loc.T("找不到所选文件。"), sourceZip);
+        string? version = await Task.Run(() => InspectZipVersion(sourceZip));
+        if (version == null)
+            throw new InvalidDataException(Loc.T("所选文件不是有效的 NV Panel 便携包（缺少 NvPanel.exe）。"));
+        Directory.CreateDirectory(UpdatesDir);
+        string dest = Path.Combine(UpdatesDir, $"offline-{Guid.NewGuid():N}.zip");
+        File.Copy(sourceZip, dest, true);
+        string sha = await Task.Run(() => ComputeSha256(dest));
+        return (version, dest, sha, string.Equals(version, CurrentVersionString, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string? InspectZipVersion(string zipPath)
+    {
+        try
+        {
+            using var zip = ZipFile.OpenRead(zipPath);
+            var exeEntry = zip.Entries.FirstOrDefault(e => e.Name.Equals("NvPanel.exe", StringComparison.OrdinalIgnoreCase));
+            var priEntry = zip.Entries.FirstOrDefault(e => e.Name.Equals("resources.pri", StringComparison.OrdinalIgnoreCase));
+            if (exeEntry == null || priEntry == null) return null;
+            string tmp = Path.Combine(Path.GetTempPath(), "NvPanelInspect_" + Guid.NewGuid().ToString("N") + ".exe");
+            exeEntry.ExtractToFile(tmp, true);
+            var vi = FileVersionInfo.GetVersionInfo(tmp);
+            string ver = $"{vi.FileMajorPart}.{vi.FileMinorPart}.{vi.FileBuildPart}";
+            try { File.Delete(tmp); } catch { }
+            return ver;
+        }
+        catch { return null; }
+    }
+
+    private static void StartHiddenPowerShell(string scriptPath, params (string Name, string Value)[] args)
+    {
         var psi = new ProcessStartInfo("powershell.exe")
         {
             UseShellExecute = false,
@@ -186,14 +459,11 @@ Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
         psi.ArgumentList.Add("Hidden");
         psi.ArgumentList.Add("-File");
         psi.ArgumentList.Add(scriptPath);
-        psi.ArgumentList.Add("-pidToWait");
-        psi.ArgumentList.Add(Environment.ProcessId.ToString());
-        psi.ArgumentList.Add("-zip");
-        psi.ArgumentList.Add(zipPath);
-        psi.ArgumentList.Add("-target");
-        psi.ArgumentList.Add(targetDir);
-        psi.ArgumentList.Add("-exe");
-        psi.ArgumentList.Add(exe);
+        foreach (var (name, value) in args)
+        {
+            psi.ArgumentList.Add(name);
+            psi.ArgumentList.Add(value);
+        }
         Process.Start(psi);
     }
 }
