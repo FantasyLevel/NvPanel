@@ -295,7 +295,7 @@ NvContext（NVAPI 实例、最近一次遥测、Updated 事件）
 - 之后每次启动，`App.OnLaunched` 在 `RunAsAdministrator == true && !Elevation.IsAdministrator()` 时调用 `TryStartElevated()`；成功则 `Environment.Exit(0)` 让新提权进程接管（不创建窗口）；若用户在启动时取消 UAC，则保持标志为 true 并在标准权限下继续运行，面板设置卡片显示警告提示，下次启动仍会请求提权。
 - 提权后的实例按钮变为 **撤销授权**（`AutomationId = ElevateButton`）：`RevokeAdminAndRestart()` 写入 `RunAsAdministrator=false`，通过 `explorer.exe "<exe>"` 让已登录的标准用户令牌启动新实例（不继承当前提升后的令牌），然后 `App.ShutdownForRestart()`；若启动失败则回滚标志并显示错误。
 
-### 3.13 主题切换渐变过渡（v1.7.1）
+### 3.13 主题切换渐变过渡（v1.8.0）
 
 - 所有主题切换（`AppSettings.ThemeChanged` → `MainWindow.OnThemeChanged`）都带约 **2 秒**的 ease-in-out（`CubicEase` / easeInOutCubic）过渡；启动与语言切换不触发。
 - **浅色 ↔ 深色**：真正的旧界面 → 新界面交叉淡入淡出。`WindowSnapshot.CaptureAsync(hwnd)` 通过 `PrintWindow(hwnd, hdc, PW_RENDERFULLCONTENT)` 将当前窗口（含 Mica/内容/标题栏）绘入 32bpp 顶向下 DIB，强制 alpha=255 后包装为 `SoftwareBitmap(Bgra8, Premultiplied)` → `SoftwareBitmapSource`；随后立即应用新主题并重建页面，把快照赋给覆盖整个窗口的 `ThemeTransitionOverlay`（`Grid.RowSpan="2"`、`IsHitTestVisible="False"`，内含 `ThemeTransitionImage`），透明度从 1 动画到 0（Storyboard `DoubleAnimation`，2 秒，`CubicEase EaseInOut`），完成后隐藏并清空 `Image.Source`。这样过渡期间始终是“旧画面渐隐 + 新画面渐显”，不会出现黑块、空白幕布或新界面发灰。若窗口不可见（托盘/最小化时自动跟随系统主题）或截图失败，则跳过过渡或退化为旧背景渐变渐隐（`ThemeManager.CreateFallbackBackground(oldLight)`）。异步截图期间若有新的主题切换，通过 `_themeApplyVersion` 丢弃过期结果。
@@ -304,7 +304,15 @@ NvContext（NVAPI 实例、最近一次遥测、Updated 事件）
   - `ThemeManager.CaptureSnapshot()` 记录全部共享画刷、Hero 渐变 Stop、`SystemAccentColor*` 颜色资源与 `App.xaml` 语义/内置控件画刷资源的当前颜色；`Apply` 生成目标状态后再 `CaptureSnapshot()`；`BlendSnapshots(from, to, t)` 按 t 插值所有颜色并写回同一批画刷/资源对象，引用这些共享画刷的现有控件实时更新。
   - `MainWindow` 用 15ms `DispatcherTimer` 在 2 秒内以 easeInOutCubic 连续调用 `BlendSnapshots`；结束时重建一次页面以刷新非共享派生对象并更新 telemetry。过渡期间再次切换主题会停止当前动画并从当前中间色继续过渡到新目标。
 - 过渡不阻塞交互（overlay `IsHitTestVisible=False`），计时器与 Storyboard 在 `Closed` / `StopThemeTransition()` 中停止。
-- **布局稳定（v1.7.1）**：此前主题模式按钮只给选中项添加 12px 对勾并居中内容，导致选中项文字左移 10px、取消项右移 10px（深色 ↔ 浅色切换时“浅色”“深色”标签位置变化）。现在 `ThemeModeButton`、`ColorfulButton`、`UpdateSpeedButtons`、`LanguageButton` 始终创建对勾图标槽位，只用 `Opacity = selected ? 1 : 0` 控制显隐，使按钮尺寸与文字坐标在任意选中状态下保持像素级一致。UIA 对比 49 个文本/按钮元素前后 `BoundingRectangle`，除实时温度/GPU 占用文本外坐标零差异。
+- **布局稳定（v1.8.0）**：此前主题模式按钮只给选中项添加 12px 对勾并居中内容，导致选中项文字左移 10px、取消项右移 10px（深色 ↔ 浅色切换时“浅色”“深色”标签位置变化）。现在 `ThemeModeButton`、`ColorfulButton`、`UpdateSpeedButtons`、`LanguageButton` 始终创建对勾图标槽位，只用 `Opacity = selected ? 1 : 0` 控制显隐，使按钮尺寸与文字坐标在任意选中状态下保持像素级一致。UIA 对比 49 个文本/按钮元素前后 `BoundingRectangle`，除实时温度/GPU 占用文本外坐标零差异。
+
+### 3.14 单实例、首次配置向导、开机托盘自启与更新推送（v1.8.0）
+
+- **单实例**：`SingleInstance.TryAcquire()` 持有命名互斥量 `Local\NvPanelSingleInstance`；第二次启动时在 2.5 秒内重试（覆盖提权/撤销授权/更新重启时新旧进程短暂重叠），仍失败则枚举其他 `NvPanel` 进程的可见顶层窗口并 `ShowWindow(SW_RESTORE/SW_SHOW)` + `SetForegroundWindow` 恢复（含托盘中隐藏的窗口），然后退出。自动提权分支在互斥量获取之前执行，旧进程退出后由新提升的进程获取互斥量。
+- **首次启动向导**：`AppSettings.SetupCompleted`（默认 `false`）为 `false` 时，`App.OnLaunched` 在 `Activate()` 前通过 `MainWindow.ShowSetupWizard()` 在 `RootGrid` 顶层添加 `SetupWizard` 覆盖层。5 步依次为语言（English/中文，向导内标签即时切换）→ 主题（Dark/Light）→ 配色（Colorful/Monochrome）→ 开机托盘自启 → 管理员权限（默认跳过）。完成后 `AppSettings.CompleteSetup()` 一次性保存，按选择写入 `StartupManager.SetEnabled()`，立即应用主题/重建页面；若选择管理员且当前非管理员则调用 `Elevation.TryStartElevated()` 并退出旧进程，取消 UAC 则回退为标准权限。`ResetToDefaults()` 保留 `SetupCompleted=true`。
+- **开机托盘自启**：`StartupManager` 读写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 的 `NVPanel` 值，内容为 `"<exe>" --tray`。`App.OnLaunched` 检测到 `--tray` 且非首次启动时不调用 `Activate()`，`MainWindow` 构造后 `ShowWindow(SW_HIDE)`，托盘图标与 `DispatcherTimer` 继续工作（不弹首次隐藏气泡）；左键托盘或再次启动 exe 可恢复窗口。面板设置「更新」卡片也提供同一开关（以注册表实际状态为准）。
+- **更新推送**：`UpdateService.GetLatestAsync()` 读取 `https://github.com/FantasyLevel/NvPanel/releases.atom`（Atom 源，避免未认证 GitHub API 每 IP 60 次/小时的限制；若设置 `HTTPS_PROXY`/`HTTP_PROXY` 环境变量则显式使用该代理，否则走系统代理）。解析最新 entry 的 tag、link、content HTML（转为纯文本 Release Notes）；对比 `Assembly` 版本号；用 `HEAD` 请求探测 `NVPanel-<ver>-win-x64-portable.zip` 是否存在。`UpdateUI` 在启动 4 秒后（可见窗口）自动检查，或在面板设置点「立即检查更新」手动检查；跳过 `UpdatesDisabled` 与 `IgnoredVersion`（手动检查不受忽略版本限制）。弹窗提供 Update now（下载到 `%LOCALAPPDATA%\NVPanel\updates\`，由 `UpdateService.StartApplyScript()` 启动隐藏 PowerShell 等待进程退出后用 `Expand-Archive` 解压覆盖并重启，覆盖失败则直接启动解压出的新 exe）、Ignore this version（写 `IgnoredVersion`）、Later，以及 `Don't check for updates anymore` 复选框（写 `UpdatesDisabled`）。无便携包时打开 Release 页面；下载/网络失败只在弹窗内提示，自动检查失败静默。设置页显示已忽略版本，Reset 恢复默认时会清空 `UpdatesDisabled` 与 `IgnoredVersion`。
+- 打包脚本 `$rootFiles` 已补齐全部根目录源文件（含 `StartupManager.cs`、`SingleInstance.cs`、`UpdateService.cs`、`UpdateUI.cs`、`SetupWizard.cs`），避免源码包遗漏。
 
 ## 4. 跨显卡兼容策略与限制
 
@@ -355,7 +363,7 @@ NvContext（NVAPI 实例、最近一次遥测、Updated 事件）
   8. 配色方案（v1.4.0）：默认进入彩色配置；点击 NVIDIA 绿色块后界面全部图标块/强调色变绿（单色配置），点击“彩色配置”恢复蓝/橙/紫分类色；浅色+紫色单色配置下全部页面已验证。
   9. 采样速度与提权（v1.5.0）：切换“快速（0.5s/次）”验证 `MonitoringSpeed=fast`、页脚“每 0.5 秒”与定时器；验证权限徽章、提权按钮（真实点击会弹出 UAC，未自动化触发）；验证长方形显示图标。
   10. 系统托盘与管理员持久化（v1.6.0）：`WM_CLOSE` 与最小化后窗口隐藏且进程存活；托盘左键回调恢复窗口；右键弹出菜单读取到“打开主界面 / 退出”两项（真实鼠标点击因桌面悬浮窗干扰未自动化回放）；提权/撤销授权按钮与 `RunAsAdministrator` 持久化代码路径已编译验证，为避免弹出 UAC 未实际点击。
-  11. 主题过渡（v1.7.1）：浅色→深色与深色→浅色双向逐帧截图确认旧窗口快照与新主题交叉淡入淡出（中段为半透明叠化，无黑块/空白/发灰），约 2 秒完成；浅色下绿色→紫色主题色切换在过渡中段截图确认强调色/选中态/开关平滑插值，约 2 秒后完成并更新文案。
+  11. 主题过渡（v1.8.0）：浅色→深色与深色→浅色双向逐帧截图确认旧窗口快照与新主题交叉淡入淡出（中段为半透明叠化，无黑块/空白/发灰），约 2 秒完成；浅色下绿色→紫色主题色切换在过渡中段截图确认强调色/选中态/开关平滑插值，约 2 秒后完成并更新文案。
   12. 发布包：从 `dist\win-x64` 运行；从便携 zip 解压到带空格的路径运行；`CreateShortcut.cmd` 创建快捷方式。
   13. 清理：退出测试进程；确认系统分辨率为 1600×900@60、DVC 50%、无遗留测试配置、settings.json 为默认状态（English、深色、彩色配置 + NVIDIA 绿、正常采样 1s、标准权限、全部显示）。
 

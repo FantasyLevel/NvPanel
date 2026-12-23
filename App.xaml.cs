@@ -24,8 +24,28 @@ public partial class App : Application
             // UAC cancelled or failed: keep the setting and continue in standard mode.
         }
 
-        MainWindow = new MainWindow();
-        MainWindow.Activate();
+        // Single instance: a second launch restores the existing window and exits.
+        if (!SingleInstance.TryAcquire())
+        {
+            Environment.Exit(0);
+            return;
+        }
+
+        bool startInTray = Environment.GetCommandLineArgs().Any(a => string.Equals(a, "--tray", StringComparison.OrdinalIgnoreCase));
+        bool showWizard = !AppSettings.Current.SetupCompleted;
+        if (showWizard) startInTray = false;
+
+        var window = new MainWindow(startInTray);
+        MainWindow = window;
+        if (showWizard) window.ShowSetupWizard();
+        if (startInTray)
+        {
+            window.HideOnStartup();
+        }
+        else
+        {
+            window.Activate();
+        }
     }
 
     /// <summary>Exits the running instance so the newly launched (elevated or standard) instance can take over.</summary>

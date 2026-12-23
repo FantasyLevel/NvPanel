@@ -33,6 +33,9 @@ public sealed partial class MainWindow : Window
     private bool _trayHintShown;
     private TrayIcon? _tray;
     private Storyboard? _themeTransitionStoryboard;
+    private SetupWizard? _wizard;
+    private DispatcherTimer? _updateCheckTimer;
+    private bool _updateChecked;
     private DispatcherTimer? _accentTransitionTimer;
     private ThemeManager.ThemeSnapshot? _accentFrom;
     private ThemeManager.ThemeSnapshot? _accentTo;
@@ -67,7 +70,7 @@ public sealed partial class MainWindow : Window
     [DllImport("user32.dll")]
     private static extern bool IsWindowVisible(IntPtr hWnd);
 
-    public MainWindow()
+    public MainWindow(bool startHidden = false)
     {
         InitializeComponent();
 
@@ -112,10 +115,20 @@ public sealed partial class MainWindow : Window
         _timer.Tick += (_, _) => { NvContext.Refresh(); CheckSystemTheme(); };
         _timer.Start();
 
+        if (startHidden)
+        {
+            ShowWindow(_hwnd, SW_HIDE);
+        }
+        else
+        {
+            ScheduleUpdateCheck();
+        }
+
         Closed += (_, _) =>
         {
             _closed = true;
             _timer.Stop();
+            _updateCheckTimer?.Stop();
             StopThemeTransition();
             RemoveWindowHook();
             _tray?.Dispose();
@@ -130,11 +143,73 @@ public sealed partial class MainWindow : Window
         };
     }
 
-    /// <summary>Closes the window for a relaunch (elevation / de-elevation) without hiding to the tray.</summary>
+    /// <summary>Closes the window for a relaunch (elevation / de-elevation / update) without hiding to the tray.</summary>
     public void ExitForRestart()
     {
         _exiting = true;
         Close();
+    }
+
+    /// <summary>Hides the window immediately when launched by the Windows startup entry (no desktop window, tray only).</summary>
+    public void HideOnStartup()
+    {
+        if (_hwnd != IntPtr.Zero) ShowWindow(_hwnd, SW_HIDE);
+        _trayHintShown = true; // startup should not pop the first-hide balloon
+    }
+
+    public void ShowSetupWizard()
+    {
+        if (_wizard != null || _closed) return;
+        _wizard = new SetupWizard(FinishSetupWizard);
+        Grid.SetRowSpan(_wizard, 2);
+        RootGrid.Children.Add(_wizard);
+    }
+
+    private void FinishSetupWizard(SetupWizard.Result result)
+    {
+        if (_wizard != null)
+        {
+            RootGrid.Children.Remove(_wizard);
+            _wizard = null;
+        }
+        AppSettings.CompleteSetup(result.Language, result.ThemeMode, result.Colorful, result.RunAsAdmin);
+        StartupManager.SetEnabled(result.StartWithTray);
+
+        if (result.RunAsAdmin && !Elevation.IsAdministrator())
+        {
+            if (Elevation.TryStartElevated(out _, out _))
+            {
+                App.ShutdownForRestart();
+                return;
+            }
+            AppSettings.SetRunAsAdministrator(false);
+        }
+
+        ThemeManager.Apply(AppSettings.Current.ThemeMode, AppSettings.Current.AccentColor, AppSettings.Current.ColorfulPalette);
+        ApplyThemeToShell();
+        ApplyChromeText();
+        RebuildPagesForTheme();
+        ScheduleUpdateCheck();
+    }
+
+    private void ScheduleUpdateCheck()
+    {
+        if (_closed || _updateChecked || !AppSettings.Current.SetupCompleted || AppSettings.Current.UpdatesDisabled) return;
+        if (_updateCheckTimer == null)
+        {
+            _updateCheckTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            _updateCheckTimer.Tick += OnUpdateCheckTick;
+        }
+        _updateCheckTimer.Start();
+    }
+
+    private async void OnUpdateCheckTick(object? sender, object e)
+    {
+        _updateCheckTimer?.Stop();
+        if (_closed || _updateChecked || _hwnd == IntPtr.Zero || !IsWindowVisible(_hwnd)) return;
+        if (!AppSettings.Current.SetupCompleted || AppSettings.Current.UpdatesDisabled) return;
+        _updateChecked = true;
+        await UpdateUI.CheckAsync(RootGrid.XamlRoot, manual: false);
     }
 
     private void InstallWindowHook()
@@ -189,6 +264,7 @@ public sealed partial class MainWindow : Window
         ShowWindow(_hwnd, SW_SHOW);
         SetForegroundWindow(_hwnd);
         Activate();
+        ScheduleUpdateCheck();
     }
 
     private void ExitFromTray()
@@ -237,7 +313,7 @@ public sealed partial class MainWindow : Window
             "fast" => Loc.T("0.5 秒"),
             _ => Loc.T("1 秒"),
         };
-        return Loc.F("v1.7.1 · 实时监控（每 {0}）", interval);
+        return Loc.F("v1.8.0 · 实时监控（每 {0}）", interval);
     }
 
     private void OnMonitoringChanged()

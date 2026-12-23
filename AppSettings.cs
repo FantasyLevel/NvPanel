@@ -15,6 +15,12 @@ public sealed class AppSettings
     public string MonitoringSpeed { get; set; } = "normal";
     /// <summary>True after the user opts in to administrator mode; every launch re-elevates until revoked.</summary>
     public bool RunAsAdministrator { get; set; }
+    /// <summary>False on first run: the setup wizard is shown once and then sets this to true.</summary>
+    public bool SetupCompleted { get; set; }
+    /// <summary>When true the app never checks GitHub for updates automatically.</summary>
+    public bool UpdatesDisabled { get; set; }
+    /// <summary>Version string (e.g. "1.8.0") the user chose to ignore for update prompts.</summary>
+    public string IgnoredVersion { get; set; } = "";
     public bool ShowOverviewStats { get; set; } = true;
     public bool ShowDisplayCard { get; set; } = true;
     public bool ShowQuickActions { get; set; } = true;
@@ -140,9 +146,37 @@ public sealed class AppSettings
         Save();
     }
 
+    public static void SetUpdatesDisabled(bool value)
+    {
+        if (Current.UpdatesDisabled == value) return;
+        Current.UpdatesDisabled = value;
+        Save();
+    }
+
+    public static void SetIgnoredVersion(string version)
+    {
+        version = version.Trim().TrimStart('v', 'V');
+        if (Current.IgnoredVersion == version) return;
+        Current.IgnoredVersion = version;
+        Save();
+    }
+
+    /// <summary>Applies all first-run wizard choices, marks setup complete and saves.</summary>
+    public static void CompleteSetup(string language, string themeMode, bool colorfulPalette, bool runAsAdministrator)
+    {
+        var cfg = Current;
+        cfg.Language = language == "zh-CN" ? "zh-CN" : "en-US";
+        cfg.ThemeMode = themeMode == "light" ? "light" : "dark";
+        cfg.ColorfulPalette = colorfulPalette;
+        cfg.AccentColor = "#76B900";
+        cfg.RunAsAdministrator = runAsAdministrator;
+        cfg.SetupCompleted = true;
+        Save();
+    }
+
     public static void ResetToDefaults()
     {
-        Current = new AppSettings();
+        Current = new AppSettings { SetupCompleted = true };
         Save();
         LanguageChanged?.Invoke();
         VisibilityChanged?.Invoke();

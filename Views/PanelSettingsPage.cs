@@ -28,7 +28,7 @@ public sealed class PanelSettingsPage : UserControl
         scroll.Content = page;
 
         var cfg = AppSettings.Current;
-        page.Children.Add(Ui.PageHeader("面板设置", "自定义主题与配色、界面语言、显示的页面与概览组件，修改会立即生效并自动保存", Ui.Badge("v1.7.1", Palette.AccentBright)));
+        page.Children.Add(Ui.PageHeader("面板设置", "自定义主题与配色、界面语言、显示的页面与概览组件，修改会立即生效并自动保存", Ui.Badge("v1.8.0", Palette.AccentBright)));
 
         // ---------- appearance: theme + accent colour ----------
         page.Children.Add(BuildAppearanceCard(cfg));
@@ -65,6 +65,9 @@ public sealed class PanelSettingsPage : UserControl
 
         // ---------- monitoring speed + elevation ----------
         page.Children.Add(BuildMonitoringCard());
+
+        // ---------- updates + startup ----------
+        page.Children.Add(BuildUpdatesCard(cfg));
 
         // ---------- data / reset ----------
         var dataStack = Ui.V(0);
@@ -223,6 +226,86 @@ public sealed class PanelSettingsPage : UserControl
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(btn, "ThemeMode_" + mode);
         btn.Click += (_, _) => AppSettings.SetThemeMode(mode);
         return btn;
+    }
+
+    private Border BuildUpdatesCard(AppSettings cfg)
+    {
+        var stack = Ui.V(0);
+        stack.Children.Add(SectionHead("UPDATE", Palette.Blue, "更新", "从 GitHub 仓库检查新版本；可忽略单个版本或禁止自动检查。"));
+        stack.Children.Add(Ui.Divider(10, 10));
+
+        // Auto update check toggle
+        var autoTexts = Ui.V(2);
+        autoTexts.Children.Add(Ui.T("自动检查更新", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
+        autoTexts.Children.Add(Ui.T("启动后在后台检查 GitHub 仓库的新版本并提示。", 11.5, Palette.TextTertiary));
+        var autoToggle = new ToggleSwitch
+        {
+            IsOn = !cfg.UpdatesDisabled,
+            OnContent = "",
+            OffContent = "",
+            MinWidth = 0,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(autoToggle, "AutoUpdateToggle");
+        autoToggle.Toggled += (_, _) =>
+        {
+            AppSettings.SetUpdatesDisabled(!autoToggle.IsOn);
+        };
+        var autoGrid = new Grid();
+        autoGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        autoGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        autoTexts.Margin = new Thickness(0, 0, 16, 0);
+        autoGrid.Children.Add(autoTexts);
+        Grid.SetColumn(autoToggle, 1);
+        autoGrid.Children.Add(autoToggle);
+        stack.Children.Add(autoGrid);
+
+        stack.Children.Add(Ui.Divider(12, 10));
+
+        // Startup tray toggle
+        var startTexts = Ui.V(2);
+        startTexts.Children.Add(Ui.T("开机托盘自启", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
+        startTexts.Children.Add(Ui.T("登录 Windows 后在系统托盘后台启动 NV Panel，不弹出桌面窗口。", 11.5, Palette.TextTertiary));
+        var startToggle = new ToggleSwitch
+        {
+            IsOn = StartupManager.IsEnabled(),
+            OnContent = "",
+            OffContent = "",
+            MinWidth = 0,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(startToggle, "StartupTrayToggle");
+        startToggle.Toggled += (_, _) => StartupManager.SetEnabled(startToggle.IsOn);
+        var startGrid = new Grid();
+        startGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        startGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        startTexts.Margin = new Thickness(0, 0, 16, 0);
+        startGrid.Children.Add(startTexts);
+        Grid.SetColumn(startToggle, 1);
+        startGrid.Children.Add(startToggle);
+        stack.Children.Add(startGrid);
+
+        stack.Children.Add(Ui.Divider(12, 10));
+
+        // Check now button + ignored version
+        var checkRow = Ui.H(10);
+        var checkBtn = Ui.PrimaryButton("立即检查更新", "\uE72C");
+        checkBtn.Height = 36;
+        checkBtn.Padding = new Thickness(14, 0, 14, 0);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(checkBtn, "CheckUpdatesButton");
+        checkBtn.Click += async (_, _) => await UpdateUI.CheckAsync(XamlRoot, true);
+        checkRow.Children.Add(checkBtn);
+        if (!string.IsNullOrWhiteSpace(cfg.IgnoredVersion))
+        {
+            var ignored = Ui.T(Loc.F("已忽略版本：v{0}", cfg.IgnoredVersion), 11.5, Palette.TextTertiary, null, false);
+            ignored.VerticalAlignment = VerticalAlignment.Center;
+            checkRow.Children.Add(ignored);
+        }
+        stack.Children.Add(checkRow);
+
+        return Ui.Card(stack, new Thickness(20, 16, 20, 18));
     }
 
     private Border BuildMonitoringCard()

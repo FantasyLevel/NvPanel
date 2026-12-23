@@ -1,4 +1,4 @@
-# NV Panel v1.7.1 — WinUI 3 NVIDIA Control Panel
+# NV Panel v1.8.0 — WinUI 3 NVIDIA Control Panel
 
 A modern replacement for the classic NVIDIA Control Panel: **WinUI 3 + .NET 8 + Windows App SDK 1.6**, talking directly to the NVIDIA driver via **NVAPI / DRS**. Designed for legacy GPUs and older drivers where NVIDIA App cannot be installed. No NVIDIA App, no Visual Studio, and no separate .NET installation required.
 
@@ -11,18 +11,18 @@ A modern replacement for the classic NVIDIA Control Panel: **WinUI 3 + .NET 8 + 
 - Self-contained x64 build: the .NET 8 runtime and Windows App SDK are bundled in the package.
 - Requirements: 64-bit Windows 10 (1809+) or Windows 11, plus an NVIDIA GPU with a working NVIDIA driver (`C:\Windows\System32\nvapi64.dll`).
 
-Release artifacts (also attached to the [v1.7.1 Release](https://github.com/FantasyLevel/NvPanel/releases/tag/v1.7.1)):
+Release artifacts (also attached to the [v1.8.0 Release](https://github.com/FantasyLevel/NvPanel/releases/tag/v1.8.0)):
 
 | File | Purpose |
 |---|---|
-| `NVPanel-1.7.1-win-x64-portable.zip` | **For end users**: extract and run `NvPanel.exe`; `CreateShortcut.cmd` creates desktop / Start Menu shortcuts |
-| `NVPanel-1.7.1-kit.zip` | **All-in-one kit**: runnable app + full source + docs & screenshots + build scripts |
-| `NVPanel-1.7.1-source.zip` | **For developers**: full source, docs, screenshots and scripts |
-| `NVPanel-1.7.1-win-x64-portable\` | Uncompressed portable folder, ready to copy to a USB drive |
+| `NVPanel-1.8.0-win-x64-portable.zip` | **For end users**: extract and run `NvPanel.exe`; `CreateShortcut.cmd` creates desktop / Start Menu shortcuts |
+| `NVPanel-1.8.0-kit.zip` | **All-in-one kit**: runnable app + full source + docs & screenshots + build scripts |
+| `NVPanel-1.8.0-source.zip` | **For developers**: full source, docs, screenshots and scripts |
+| `NVPanel-1.8.0-win-x64-portable\` | Uncompressed portable folder, ready to copy to a USB drive |
 
 Using it on another PC:
 
-1. Copy `NVPanel-1.7.1-win-x64-portable.zip` and extract it anywhere (spaces and non-ASCII paths are fine).
+1. Copy `NVPanel-1.8.0-win-x64-portable.zip` and extract it anywhere (spaces and non-ASCII paths are fine).
 2. Run `NvPanel.exe` (if SmartScreen appears, choose "More info → Run anyway").
 3. Optional: run `CreateShortcut.cmd` to create Desktop / Start Menu shortcuts.
 4. Open the **Driver** page to see NVAPI capability detection results for that machine.
@@ -37,10 +37,37 @@ Using it on another PC:
 | **Display** | Resolution / refresh-rate switching with "Revert last"; NVIDIA Digital Vibrance (range/default/availability read from the driver, applies live, reset to default) |
 | **3D Settings** | Global + per-program profiles (DRS). 16 common settings: Vertical Sync, Maximum Pre-rendered Frames, Power Management Mode, Preferred Refresh Rate, Triple Buffering, Threaded Optimization, Shader Cache, MSAA Mode/Level, FXAA, Transparency AA, Anisotropic Filtering, Texture Filtering Quality, Trilinear Optimization, Negative LOD Bias, Ambient Occlusion |
 | **Fan** | Reads RPM/level/range per fan; when the driver exposes NVAPI FanCoolers control, supports manual speed (minimum 30%) and restoring automatic control, with an 85 °C watchdog and restore-on-exit. Unsupported GPUs show a clear capability verdict |
-| **Panel Settings** | **Auto / Light / Dark theme** with 2-second smooth transitions; **Colorful / Monochrome palette**; **accent color** (8 preset swatches + HSV color wheel + brightness slider, default NVIDIA green); **English (default) / Simplified Chinese** live switching; show/hide sidebar pages; show/hide Overview components; **telemetry sampling rate** (Slow 2 s / Normal 1 s default / Fast 0.5 s); **Allow running as administrator** (remembered across launches via UAC, with Revoke); minimize/close hides to the **system tray** and keeps monitoring in the background; Restore Defaults. Changes apply immediately and are saved automatically |
+| **Panel Settings** | **Auto / Light / Dark theme** with 2-second smooth transitions; **Colorful / Monochrome palette**; **accent color** (8 preset swatches + HSV color wheel + brightness slider, default NVIDIA green); **English (default) / Simplified Chinese** live switching; show/hide sidebar pages; show/hide Overview components; **telemetry sampling rate** (Slow 2 s / Normal 1 s default / Fast 0.5 s); **Allow running as administrator** (remembered across launches via UAC, with Revoke); **launch at startup in the system tray** (hidden, no desktop window); **update checks** (auto check + Check now + ignore version / disable / update now); minimize/close hides to the **system tray** and keeps monitoring in the background; Restore Defaults. Changes apply immediately and are saved automatically |
 | **Driver** | Hardware/driver details, NVAPI capability checks (temperature/usage/clocks/VRAM/fan/DVC/DRS), open the Classic NVIDIA Control Panel, copy diagnostics |
 
 Program profiles: search and edit the driver's built-in presets (3706 on the test machine); click **Add Program** to pick any `.exe` — an existing profile is selected, otherwise a custom profile is created. Custom profiles can be deleted (with confirmation). Changes are written to the NVIDIA driver database immediately.
+
+### First-run Setup Wizard (v1.8.0)
+
+On the very first launch (no `settings.json`, `SetupCompleted` false) NV Panel shows a 5-step wizard before the main window:
+
+1. **Language** — English (default) or Chinese (Simplified); the wizard switches its own labels immediately.
+2. **Theme** — Dark (default) or Light.
+3. **Palette** — Colorful (default) or Monochrome NVIDIA green.
+4. **Launch at startup** — Yes (hidden in the system tray, `--tray` argument added to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, no desktop window) or No (default).
+5. **Administrator privileges** — Skip as standard user (default, just click Finish) or enable persistent UAC elevation (elevates immediately when finishing).
+
+All choices can be changed later in Panel Settings (the startup option has its own toggle there). The wizard never blocks the app: it can be dismissed only by stepping through the 5 pages (Back/Next available).
+
+### Single Instance (v1.8.0)
+
+- A named mutex (`Local\NvPanelSingleInstance`) guarantees only one NV Panel process runs per Windows session.
+- Launching the exe again restores the existing window (even if hidden in the tray) and exits the second process. Elevation/revoke/update relaunches briefly overlap the old process, so the second instance retries for up to 2.5 seconds before deciding another instance is running.
+
+### Updates (v1.8.0)
+
+- **Automatic check**: 4 seconds after a normal launch (not in hidden `--tray` startup), if updates are not disabled, the app reads `https://github.com/FantasyLevel/NvPanel/releases.atom` (Atom feed — avoids unauthenticated GitHub API rate limits behind shared NAT), compares the latest release tag with the running version, skips the ignored version, and otherwise shows an **Update available** dialog.
+- Dialog shows current/latest version, release notes (extracted from the feed), a link to the release page, and:
+  - **Update now** — downloads `NVPanel-<version>-win-x64-portable.zip`, then starts a hidden PowerShell helper that waits for the app to exit, extracts the zip over the app folder and relaunches it (falls back to running the extracted copy if the folder is not writable).
+  - **Ignore this version** — stores `IgnoredVersion`; future automatic checks skip that version only.
+  - **Later** — closes the prompt; it may appear again next launch.
+  - **Don't check for updates anymore** checkbox — sets `UpdatesDisabled=true` regardless of which button closes the dialog.
+- Panel Settings → **Updates** provides an **Check for updates automatically** toggle, **Launch at startup in system tray** toggle, and **Check now** button (manual check always prompts even for an ignored version, and reports "You're up to date" or the error reason). If updates are disabled auto-check is skipped; manual check still works.
 
 ### Panel Settings, Themes and Localization
 
@@ -54,8 +81,8 @@ Program profiles: search and edit the driver's built-in presets (3706 on the tes
   - **Colorful** (default): NVIDIA green accent plus category colors (GPU green, VRAM blue, CLK amber, MEM purple, display blue, DVC purple, quick actions amber, etc.).
   - **Monochrome**: selecting any preset swatch (including NVIDIA green) or a custom color makes the accent, icon tiles, badges, selection states, sliders, toggles, primary buttons and graphs all use that single color. Errors stay red for clarity.
 - **Accent color**: 8 presets (NVIDIA Green, Blue, Purple, Pink, Red, Orange, Teal, Slate) plus **Custom color…** with a 220×220 HSV color wheel (180 hue wedges + radial saturation overlay, drag to pick hue/saturation), a brightness slider, live swatch/hex preview and Apply/Cancel. Accent text, selection states, gauges, sliders, toggles and primary buttons derive their hover/pressed/foreground colors automatically with contrast-aware text; light mode uses light Mica or a light gradient fallback.
-- **Theme transitions (v1.7.1)**: Light ↔ Dark captures the old window with `PrintWindow(PW_RENDERFULLCONTENT)` and cross-fades that real snapshot out over 2 seconds (no black blocks, blank frames or washed-out intermediate states; falls back to an old-backdrop fade if capture fails). Accent / Colorful ↔ Monochrome changes interpolate all shared theme brushes and resources in place over 2 seconds. No transition on startup or language changes.
-- **Stable layout (v1.7.1)**: selection check marks on theme mode, palette, language and sampling speed buttons are always-present slots toggled by `Opacity`, so button sizes and label positions never shift when selection changes. Verified by comparing 49 text/button bounding rectangles in dark vs light (only live temperature/usage text differs).
+- **Theme transitions (v1.8.0)**: Light ↔ Dark captures the old window with `PrintWindow(PW_RENDERFULLCONTENT)` and cross-fades that real snapshot out over 2 seconds (no black blocks, blank frames or washed-out intermediate states; falls back to an old-backdrop fade if capture fails). Accent / Colorful ↔ Monochrome changes interpolate all shared theme brushes and resources in place over 2 seconds. No transition on startup or language changes.
+- **Stable layout (v1.8.0)**: selection check marks on theme mode, palette, language and sampling speed buttons are always-present slots toggled by `Opacity`, so button sizes and label positions never shift when selection changes. Verified by comparing 49 text/button bounding rectangles in dark vs light (only live temperature/usage text differs).
 - **Visible pages / Overview components**: hide Display, 3D Settings, Fan or Driver, and hide the stat cards, Current Display card or Quick Actions card. Hidden pages are removed from the sidebar and from Overview shortcuts; a single remaining Overview card expands to fill the row.
 - **Telemetry sampling rate**: `Slow (2 s)`, `Normal (1 s, default)`, `Fast (0.5 s)`; changes the main telemetry timer interval immediately and updates the sidebar footer ("Live monitoring (every 1 s)").
 - **Run as administrator (persistent since v1.6.0)**: Panel Settings → Live Monitoring & Elevation shows the current privilege badge (Standard user / Administrator). **Elevate & restart** saves `RunAsAdministrator=true` and relaunches via UAC (`Verb=runas`); the current process exits cleanly (restoring fan auto control and releasing NVAPI). Every later launch requests elevation automatically until the user clicks **Revoke**, which clears the flag and relaunches with the standard user token. Cancelling UAC keeps the app running and shows an InfoBar; cancelling at startup continues in standard mode with a warning.
@@ -94,12 +121,15 @@ Program profiles: search and edit the driver's built-in presets (3706 on the tes
   - Resolution switching: 1600×900 → 1440×900 → revert
   - DRS global/per-program read/write, custom program profile add/delete, reset to defaults: working
   - Fan speed/control: missing `ClientFanCoolers` and `NVAPI_NOT_SUPPORTED` from Tach; Fan page shows the detection verdict and Driver page marks fan control unsupported
-  - Panel Settings (v1.7.1): default English; English / Simplified Chinese live switching rebuilds pages; pages and Overview components can be hidden; settings persist in `%LOCALAPPDATA%\NVPanel\settings.json` across restarts
+  - Panel Settings (v1.8.0): default English; English / Simplified Chinese live switching rebuilds pages; pages and Overview components can be hidden; settings persist in `%LOCALAPPDATA%\NVPanel\settings.json` across restarts
   - Themes & palettes: Colorful default and NVIDIA-green monochrome toggle and persist; all pages checked in Light + purple; color wheel picked a custom accent (brightness slider + Apply verified via UI Automation); switches, sliders and primary buttons follow the accent
-  - Theme transitions (v1.7.1): light ↔ dark frame-by-frame confirmed real snapshot cross-fade over ~2 s with no black blocks/blank/washed-out frames; green → purple accent transition confirmed smooth brush interpolation
+  - Theme transitions (v1.8.0): light ↔ dark frame-by-frame confirmed real snapshot cross-fade over ~2 s with no black blocks/blank/washed-out frames; green → purple accent transition confirmed smooth brush interpolation
   - Sampling rate: switching to Fast (0.5 s) writes `MonitoringSpeed=fast`, updates the footer and timer interval
   - System tray: `WM_CLOSE` and minimize hide the window while the process keeps running; tray left-click callback restores it; right-click menu exposes Open NV Panel / Exit (real mouse click on elevated tray menus was not automated because of desktop overlays)
   - Administrator mode: elevation/revoke buttons, UAC cancel handling and `RunAsAdministrator` persistence implemented and compile-verified; actual UAC prompts were not clicked during automation
+  - First-run wizard (v1.8.0): stepped through all 5 pages via UI Automation selecting Light + Monochrome + startup tray + skip admin; verified `SetupCompleted=true`, Light/Monochrome settings, and the `HKCU\...\Run\NVPanel` entry with `"<exe>" --tray`; wizard stays English unless Chinese is chosen and switches its labels live
+  - Single instance (v1.8.0): launching with `--tray` starts hidden in the tray with no visible window; launching a second instance keeps exactly one process and restores the hidden window
+  - Updates (v1.8.0): manual check reported "You're up to date (v1.8.0)"; with a temporary newer GitHub release the startup check showed the Update available dialog (release notes parsed from the Atom feed, Update now / Ignore this version / Later / Don't check for updates anymore); verified Ignore stores `IgnoredVersion` and the checkbox sets `UpdatesDisabled=true`; temporary test release was deleted afterwards
   - Self-contained release build started from `dist\win-x64` and from the extracted portable folder
 - Note: tested only on the hardware/driver above. Other NVIDIA GPUs (GTX / RTX / Quadro) use generic NVAPI interfaces with capability detection and graceful degradation, but have not been verified card by card; **manual fan control has not been verified on hardware that supports it** (protocol follows Afterglow's NVAPI FanCoolers usage). On a new PC, check Driver → NVAPI capability detection and the Fan page first.
 
@@ -126,7 +156,7 @@ Key project settings:
 ## Project Structure
 
 ```
-NvPanel.csproj            WinUI 3 project (.NET 8, x64, self-contained, v1.7.1)
+NvPanel.csproj            WinUI 3 project (.NET 8, x64, self-contained, v1.8.0)
 App.xaml / App.xaml.cs    App resources (semantic brushes, styles) and startup / auto-elevation
 MainWindow.xaml(.cs)      Custom title bar + sidebar + page host + tray + telemetry timer + theme transitions
 Ui.cs                     Palette, cards, bubble badges, buttons, line-art icons, progress helpers

@@ -86,7 +86,7 @@
                             <TextBlock x:Name="SideTempText" Text="温度 —" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
                             <TextBlock x:Name="SideUtilText" Text="GPU 占用 —" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
                             <Border x:Name="SideStatusDivider" Height="1" Background="#14FFFFFF" Margin="0,2,0,2" />
-                            <TextBlock x:Name="SideFooterText" Text="v1.7.1 · 实时监控（每 1 秒）" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" />
+                            <TextBlock x:Name="SideFooterText" Text="v1.8.0 · 实时监控（每 1 秒）" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" />
                         </StackPanel>
                     </Border>
                 </Grid>
