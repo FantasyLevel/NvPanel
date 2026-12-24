@@ -1,7 +1,7 @@
 ﻿param(
     [string]$DotNet = 'dotnet',
     [string]$Runtime = 'win-x64',
-    [string]$Version = '1.9.3b',
+    [string]$Version = '1.9.4',
     [string]$ReleaseDir = 'release',
     [switch]$SkipPublish
 )

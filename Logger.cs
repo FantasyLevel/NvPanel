@@ -8,7 +8,7 @@ public static class AppVersion
 {
     public static Version Numeric { get; } = Normalize(Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0));
 
-    /// <summary>Display version such as "1.9.3b" (assembly informational version without build metadata).</summary>
+    /// <summary>Display version such as "1.9.4" (assembly informational version without build metadata).</summary>
     public static string Display { get; } = Resolve();
 
     private static string Resolve()

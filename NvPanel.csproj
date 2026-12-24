@@ -5,10 +5,10 @@
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <RootNamespace>NvPanel</RootNamespace>
     <AssemblyName>NvPanel</AssemblyName>
-    <Version>1.9.3</Version>
-    <AssemblyVersion>1.9.3.0</AssemblyVersion>
-    <FileVersion>1.9.3.0</FileVersion>
-    <InformationalVersion>1.9.3b</InformationalVersion>
+    <Version>1.9.4</Version>
+    <AssemblyVersion>1.9.4.0</AssemblyVersion>
+    <FileVersion>1.9.4.0</FileVersion>
+    <InformationalVersion>1.9.4</InformationalVersion>
     <Product>NV Panel</Product>
     <AssemblyTitle>NV Panel - NVIDIA Control Panel</AssemblyTitle>
     <Description>WinUI 3 NVIDIA Control Panel. Manages display, 3D settings and live monitoring through NVAPI / DRS.</Description>

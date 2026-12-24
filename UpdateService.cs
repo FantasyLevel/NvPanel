@@ -42,7 +42,7 @@ public static partial class UpdateService
     {
         int cmp = candidate.Version.CompareTo(CurrentVersion);
         if (cmp != 0) return cmp > 0;
-        // Same numeric core: compare suffixes. "1.9.3-pre" < "1.9.3" < "1.9.3a" < "1.9.3b".
+        // Same numeric core: compare suffixes ("-" pre-release < stable < letter patch, e.g. 1.9.3 < 1.9.3a).
         int curRank = SuffixRank(CurrentVersionString);
         int candRank = SuffixRank(candidate.VersionString);
         if (curRank != candRank) return candRank > curRank;
@@ -97,7 +97,7 @@ public static partial class UpdateService
         {
             core = new Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value));
             // Only hyphen suffixes (e.g. 1.9.4-beta) are preview builds. A trailing letter such as
-            // 1.9.3b is a post-release patch and stays on the stable channel.
+            // A trailing letter patch (e.g. 1.9.3a) stays on the stable channel.
             prerelease = versionString.Length > m.Length && versionString[m.Length] == '-';
             return true;
         }
