@@ -97,7 +97,7 @@ public static partial class UpdateService
         {
             core = new Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value));
             // Only hyphen suffixes (e.g. 1.9.4-beta) are preview builds. A trailing letter such as
-            // 1.9.3a is a post-release patch and stays on the stable channel.
+            // 1.9.3b is a post-release patch and stays on the stable channel.
             prerelease = versionString.Length > m.Length && versionString[m.Length] == '-';
             return true;
         }
