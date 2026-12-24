@@ -58,7 +58,9 @@ Set-Content -LiteralPath (Join-Path $portableDir 'Getting Started.txt') -Value $
 Write-Host "==> assemble source folder" -ForegroundColor Cyan
 New-Item -ItemType Directory -Force -Path (Join-Path $sourceDir 'NvPanel') | Out-Null
 $srcRoot = Join-Path $sourceDir 'NvPanel'
-$rootFiles = @('NvPanel.csproj', 'app.manifest', 'App.xaml', 'App.xaml.cs', 'AppSettings.cs', 'Elevation.cs', 'Loc.cs', 'MainWindow.xaml', 'MainWindow.xaml.cs', 'NvContext.cs', 'ThemeManager.cs', 'TrayIcon.cs', 'WindowSnapshot.cs', 'StartupManager.cs', 'SingleInstance.cs', 'UpdateService.cs', 'UpdateUI.cs', 'SetupWizard.cs', 'MiniMonitorWindow.cs', 'MonitorHistory.cs', 'Logger.cs', 'Ui.cs', 'README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md', '.gitignore', '.editorconfig')
+# Copy root source files automatically so new partial/module files are never missed.
+$rootFiles = @('NvPanel.csproj', 'app.manifest', 'README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md', '.gitignore', '.editorconfig')
+$rootFiles += Get-ChildItem -LiteralPath $root -File | Where-Object { $_.Extension -in '.cs', '.xaml' } | ForEach-Object { $_.Name }
 foreach ($f in $rootFiles) { Copy-Item -LiteralPath (Join-Path $root $f) -Destination $srcRoot -Force }
 $sourceDirs = @('Assets', 'Core', 'Views', 'docs', 'scripts')
 if (Test-Path -LiteralPath (Join-Path $root '.github')) { $sourceDirs += '.github' }

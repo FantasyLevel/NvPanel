@@ -361,6 +361,18 @@ NvContext（NVAPI 实例、最近一次遥测、Updated 事件）
 - **CI clean tag**：`release.yml` 从 tag 的干净检出构建并校验 tag/HEAD/产物版本与提交，`ci.yml` 同时构建 Debug 与 Release。`docs/releases/v1.9.3a.md` 为发布说明；发布仍需人工推送 tag（在用户明确要求“发布”后执行）。
 - **更新版本语义**：`1.9.3a` 为 `1.9.3` 的后续字母补丁（stable 通道，非 prerelease），仅在带 `-` 的 tag 才标记 prerelease / Preview。
 
+### 3.20 模块化拆分（v1.9.3a 后续本地整理）
+
+- **目标**：不改变行为与版本号，把 800–1000 行的热点文件按职责拆成 partial 文件，新增功能时能按模块定位；模块地图与扩展步骤见 `docs/ARCHITECTURE.md`。
+- **MainWindow**：`MainWindow.xaml.cs`（字段/构造/生命周期）、`MainWindow.Tray.cs`（窗口钩子、托盘、悬浮窗、退出）、`MainWindow.Navigation.cs`（页面创建/切换、文案/页脚、可见性、窗口尺寸）、`MainWindow.Theme.cs`（主题过渡与标题栏颜色）、`MainWindow.Monitoring.cs`（暂停监控、遥测、侧栏/托盘/悬浮窗刷新）。
+- **PanelSettingsPage**：主文件 + Appearance / Updates / Admin / Monitoring / Controls 五个 partial，字段与卡片逻辑跟随对应模块。
+- **SettingsPage**：主文件 + Modes / Rows / Profiles / Actions 四个 partial。
+- **Core/NvApi**：Models（异常与数据模型）、Interop（接口 ID/委托/原生结构/Alloc/Ver）、主文件（加载/GPU 信息/Dispose）、Telemetry、Fan、Display。
+- **Core/NvDrs**：DrsModels、DrsCatalog（16 项设置纯数据）、NvDrs.Interop（委托/容错初始化/Session/低层读写）、NvDrs（公开异步 API）。
+- **UpdateService**：主文件（版本比较/Atom 查询）、Cache（下载/缓存/预取/SHA256/发布页校验）、Installer（应用/回滚/离线包检查）。
+- **UI 基础**：`Palette.cs` 与 `Ui.cs` 分开（主题色板 vs 控件工厂）。
+- **构建脚本**：`build-release.ps1` 自动收集根目录 `*.cs` / `*.xaml`，不再维护易漏的手工文件清单；新增顶层目录时仍需加入 `$sourceDirs`。
+
 ## 4. 跨显卡兼容策略与限制
 
 | 项目 | 策略 |

@@ -4,8 +4,9 @@ A WinUI 3 NVIDIA Control Panel for legacy GPUs and older drivers (e.g. NVS 5400M
 
 ![NV Panel Overview](docs/screenshots/overview.png)
 
-> Design notes and implementation details: [docs/DESIGN.md](docs/DESIGN.md) (Chinese developer notes).  
-> Release notes archive: [docs/releases](docs/releases).
+> Module map and extension guide: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)  
+> Design notes and implementation details: [docs/DESIGN.md](docs/DESIGN.md) (Chinese developer notes)  
+> Release notes archive: [docs/releases](docs/releases)
 
 ## Download & run
 
@@ -78,11 +79,15 @@ App version is defined in `NvPanel.csproj` (`Version` / `InformationalVersion` /
 ## Project layout
 
 ```
-Core/      NvApi (NVAPI telemetry/fan/DVC), NvDrs (DRS profiles), DisplayNative
-Views/     Overview, Monitor, Display, 3D Settings, Fan, Driver, Advanced Controls, Panel Settings
-*.cs       MainWindow shell, theme system, tray icon, transparent overlay, monitor history,
-           setup wizard, single-instance, updates, logging/version helpers, settings, localization
-docs/      DESIGN.md, releases/, 5 core screenshots
+Core/      NvApi (split into Models/Interop/Telemetry/Fan/Display partials), NvDrs
+           (public API + Interop + DrsCatalog/DrsModels), DisplayNative
+Views/     Overview, Monitor, Display, 3D Settings (split by modes/rows/profiles/actions),
+           Fan, Driver, Advanced Controls, Panel Settings (split by appearance/updates/admin/
+           monitoring/controls)
+*.cs       MainWindow (split by tray/navigation/theme/monitoring partials), Palette + Ui,
+           AppSettings, Loc, NvContext, ThemeManager, UpdateService (feed/cache/installer),
+           UpdateUI, tray/overlay/wizard/single-instance/logging helpers
+docs/      ARCHITECTURE.md (module map + extension guide), DESIGN.md, releases/, screenshots
 scripts/   build-release.ps1, CreateShortcut.ps1/.cmd
 .github/   CI build + release workflows
 ```
