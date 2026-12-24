@@ -70,6 +70,7 @@ public sealed class AdvancedControlsPage : UserControl
         capGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         capGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         AddCapability(capGrid, 0, "当前权限", Loc.T("管理员"), Palette.AccentBright);
+        // (engine labels: 3D / framebuffer (FB) / video / bus per NVAPI dynamic pstates semantics)
         AddCapability(capGrid, 1, "风扇控制（FanCoolers）", "—", Palette.TextSecondary, out var fanCapValue);
         AddCapability(capGrid, 2, "核心 / 显存频率", "—", Palette.TextSecondary, out var clockCapValue);
         AddCapability(capGrid, 3, "功耗上限（计划第二阶段）", Loc.T("第一阶段未接入"), Palette.TextSecondary, out var powerCapValue);

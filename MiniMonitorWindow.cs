@@ -196,10 +196,10 @@ public sealed class MiniMonitorWindow
             if (_advanced)
             {
                 string engines = paused
-                    ? "3D —   MC —   VID —   BUS —"
+                    ? "3D —   FB —   VID —   BUS —"
                     : (t!.HasUtilization
-                        ? $"3D {t.GpuUtilization:0}%   MC {t.MemoryUtilization:0}%   VID {t.VideoUtilization:0}%   BUS {t.BusUtilization:0}%"
-                        : "3D —   MC —   VID —   BUS —");
+                        ? $"3D {t.GpuUtilization:0}%   FB {t.MemoryUtilization:0}%   VID {t.VideoUtilization:0}%   BUS {t.BusUtilization:0}%"
+                        : "3D —   FB —   VID —   BUS —");
                 string advClocks = paused
                     ? "PROC —   VCLK —"
                     : $"PROC {(t!.HasClocks && t.ProcessorClockMHz > 0 ? $"{t.ProcessorClockMHz} MHz" : "—")}   VCLK {(t.HasVideoClock && t.VideoClockMHz > 0 ? $"{t.VideoClockMHz} MHz" : "—")}";

@@ -9,6 +9,35 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
+        Logger.Info($"NV Panel {AppVersion.Display} starting (admin={Elevation.IsAdministrator()})");
+        UnhandledException += (_, e) =>
+        {
+            Logger.Error("Unhandled UI exception", e.Exception);
+            TryRestoreFan();
+            e.Handled = true;
+            try { MainWindow?.Close(); } catch { }
+            Environment.Exit(1);
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            Logger.Error("Fatal unhandled exception", e.ExceptionObject as Exception);
+            TryRestoreFan();
+        };
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            Logger.Error("Unobserved task exception", e.Exception);
+            e.SetObserved();
+        };
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            Logger.Info("Process exit");
+            TryRestoreFan();
+        };
+    }
+
+    private static void TryRestoreFan()
+    {
+        try { NvContext.RestoreFanOnExit(); } catch { }
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
@@ -40,16 +69,20 @@ public partial class App : Application
         bool showWizard = !AppSettings.Current.SetupCompleted;
         if (showWizard) startInTray = false;
 
-        var window = new MainWindow(startInTray);
-        MainWindow = window;
-        if (showWizard) window.ShowSetupWizard();
-        if (startInTray)
+        try
         {
-            window.HideOnStartup();
+            var window = new MainWindow(startInTray);
+            MainWindow = window;
+            if (showWizard) window.ShowSetupWizard();
+            if (startInTray) window.HideOnStartup();
+            else window.Activate();
+            Logger.Info("Main window ready");
         }
-        else
+        catch (Exception ex)
         {
-            window.Activate();
+            Logger.Error("Startup failed", ex);
+            TryRestoreFan();
+            throw;
         }
     }
 

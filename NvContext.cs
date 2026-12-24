@@ -43,30 +43,67 @@ public static class NvContext
         {
             Api = null;
             Error = ex.Message;
+            Logger.Error("NVAPI initialisation failed", ex);
         }
     }
+
+    private static readonly SemaphoreSlim ApiGate = new(1, 1);
+    private static bool _refreshing;
 
     public static void Refresh()
     {
         if (Api == null) return;
+        ApiGate.Wait();
         try
         {
-            Telemetry = Api.ReadTelemetry();
-            if (FanManualActive && Telemetry.HasTemperature && Telemetry.TemperatureC >= FanWatchdogTemperatureC)
-            {
-                if (Api.RestoreAutoFan(out _, out _))
-                {
-                    FanManualActive = false;
-                    Telemetry = Api.ReadTelemetry();
-                    FanAutoRestored?.Invoke(Loc.F("GPU 温度达到 {0}°C，已自动恢复自动风扇控制", Telemetry.TemperatureC));
-                }
-            }
+            ApplyTelemetry(Api.ReadTelemetry());
         }
         catch (Exception ex)
         {
             Error = ex.Message;
+            Logger.Error("NVAPI telemetry read failed", ex);
         }
+        finally { ApiGate.Release(); }
         Updated?.Invoke();
+    }
+
+    /// <summary>Reads telemetry on a worker thread (NVAPI calls can block), then applies it on the caller/UI thread.</summary>
+    public static async Task RefreshAsync()
+    {
+        if (Api == null || _refreshing) return;
+        _refreshing = true;
+        try
+        {
+            GpuTelemetry? sample = null;
+            await ApiGate.WaitAsync();
+            try
+            {
+                sample = await Task.Run(() => Api.ReadTelemetry());
+            }
+            catch (Exception ex)
+            {
+                Error = ex.Message;
+                Logger.Error("NVAPI telemetry read failed", ex);
+            }
+            finally { ApiGate.Release(); }
+            if (sample != null) ApplyTelemetry(sample);
+            Updated?.Invoke();
+        }
+        finally { _refreshing = false; }
+    }
+
+    private static void ApplyTelemetry(GpuTelemetry sample)
+    {
+        Telemetry = sample;
+        if (FanManualActive && Telemetry.HasTemperature && Telemetry.TemperatureC >= FanWatchdogTemperatureC)
+        {
+            if (Api != null && Api.RestoreAutoFan(out _, out _))
+            {
+                FanManualActive = false;
+                Telemetry = Api.ReadTelemetry();
+                FanAutoRestored?.Invoke(Loc.F("GPU 温度达到 {0}°C，已自动恢复自动风扇控制", Telemetry.TemperatureC));
+            }
+        }
     }
 }
 

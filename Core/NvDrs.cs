@@ -194,31 +194,74 @@ public static class NvDrs
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int F_FindProfile(IntPtr s, IntPtr name, out IntPtr p);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int F_EnumAvailableSettingIds(IntPtr ids, ref uint count);
 
-    private static readonly F_CreateSession _createSession = D<F_CreateSession>(0x0694D52E);
-    private static readonly F_LoadSettings _load = D<F_LoadSettings>(0x375DBD6B);
-    private static readonly F_SaveSettings _save = D<F_SaveSettings>(0xFCBC7E14);
-    private static readonly F_DestroySession _destroy = D<F_DestroySession>(0xDAD9CFF8);
-    private static readonly F_GetGlobal _getGlobal = D<F_GetGlobal>(0x617BFF9F);
-    private static readonly F_GetNumProfiles _getNum = D<F_GetNumProfiles>(0x1DAE4FBC);
-    private static readonly F_EnumProfiles _enumProfiles = D<F_EnumProfiles>(0xBC371EE0);
-    private static readonly F_GetProfileInfo _getInfo = D<F_GetProfileInfo>(0x61CD6FD6);
-    private static readonly F_CreateProfile _createProfile = D<F_CreateProfile>(0xCC176068);
-    private static readonly F_DeleteProfile _deleteProfile = D<F_DeleteProfile>(0x17093206);
-    private static readonly F_GetSetting _getSetting = D<F_GetSetting>(0x73BF8338);
-    private static readonly F_SetSetting _setSetting = D<F_SetSetting>(0x577DD202);
-    private static readonly F_DeleteSetting _deleteSetting = D<F_DeleteSetting>(0xE4A26362);
-    private static readonly F_CreateApplication _createApp = D<F_CreateApplication>(0x4347A9DE);
-    private static readonly F_EnumApplications _enumApps = D<F_EnumApplications>(0x7FA2173A);
-    private static readonly F_FindProfile _findProfile = D<F_FindProfile>(0x7E4A9A0B);
-    private static readonly F_EnumAvailableSettingIds _enumAvailableIds = D<F_EnumAvailableSettingIds>(0xF020614A);
+    private static F_CreateSession? _createSession;
+    private static F_LoadSettings? _load;
+    private static F_SaveSettings? _save;
+    private static F_DestroySession? _destroy;
+    private static F_GetGlobal? _getGlobal;
+    private static F_GetNumProfiles? _getNum;
+    private static F_EnumProfiles? _enumProfiles;
+    private static F_GetProfileInfo? _getInfo;
+    private static F_CreateProfile? _createProfile;
+    private static F_DeleteProfile? _deleteProfile;
+    private static F_GetSetting? _getSetting;
+    private static F_SetSetting? _setSetting;
+    private static F_DeleteSetting? _deleteSetting;
+    private static F_CreateApplication? _createApp;
+    private static F_EnumApplications? _enumApps;
+    private static F_FindProfile? _findProfile;
+    private static F_EnumAvailableSettingIds? _enumAvailableIds;
+    private static string? _initError;
 
     private static readonly object Sync = new();
 
-    private static T D<T>(uint id) where T : Delegate
+    static NvDrs()
     {
-        IntPtr ptr = QueryInterface(id);
-        if (ptr == IntPtr.Zero) throw new NvApiException(Loc.F("找不到 DRS 接口 0x{0:X8}", id), -2);
-        return Marshal.GetDelegateForFunctionPointer<T>(ptr);
+        var missing = new List<string>();
+        _createSession = TryD<F_CreateSession>(0x0694D52E, "CreateSession", missing);
+        _load = TryD<F_LoadSettings>(0x375DBD6B, "LoadSettings", missing);
+        _save = TryD<F_SaveSettings>(0xFCBC7E14, "SaveSettings", missing);
+        _destroy = TryD<F_DestroySession>(0xDAD9CFF8, "DestroySession", missing);
+        _getGlobal = TryD<F_GetGlobal>(0x617BFF9F, "GetBaseProfile", missing);
+        _getNum = TryD<F_GetNumProfiles>(0x1DAE4FBC, "GetNumProfiles", missing);
+        _enumProfiles = TryD<F_EnumProfiles>(0xBC371EE0, "EnumProfiles", missing);
+        _getInfo = TryD<F_GetProfileInfo>(0x61CD6FD6, "GetProfileInfo", missing);
+        _createProfile = TryD<F_CreateProfile>(0xCC176068, "CreateProfile", missing);
+        _deleteProfile = TryD<F_DeleteProfile>(0x17093206, "DeleteProfile", missing);
+        _getSetting = TryD<F_GetSetting>(0x73BF8338, "GetSetting", missing);
+        _setSetting = TryD<F_SetSetting>(0x577DD202, "SetSetting", missing);
+        _deleteSetting = TryD<F_DeleteSetting>(0xE4A26362, "DeleteSetting", missing);
+        _createApp = TryD<F_CreateApplication>(0x4347A9DE, "CreateApplication", missing);
+        _enumApps = TryD<F_EnumApplications>(0x7FA2173A, "EnumApplications", missing);
+        _findProfile = TryD<F_FindProfile>(0x7E4A9A0B, "FindProfile", missing);
+        _enumAvailableIds = TryD<F_EnumAvailableSettingIds>(0xF020614A, "EnumAvailableSettingIds", missing);
+        _initError = missing.Count == 0 ? null : "当前驱动缺少 DRS 接口：" + string.Join(", ", missing);
+        if (_initError != null) Logger.Error(_initError);
+    }
+
+    private static T? TryD<T>(uint id, string name, List<string> missing) where T : Delegate
+    {
+        try
+        {
+            IntPtr ptr = QueryInterface(id);
+            if (ptr == IntPtr.Zero)
+            {
+                missing.Add(name);
+                return null;
+            }
+            return Marshal.GetDelegateForFunctionPointer<T>(ptr);
+        }
+        catch
+        {
+            missing.Add(name);
+            return null;
+        }
+    }
+
+    /// <summary>Throws a readable NvApiException instead of crashing with TypeInitializationException when the driver lacks DRS.</summary>
+    private static void EnsureAvailable()
+    {
+        if (_initError != null) throw new NvApiException(_initError, -2);
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8, CharSet = CharSet.Unicode)]
@@ -264,20 +307,21 @@ public static class NvDrs
         private Session(IntPtr handle) { Handle = handle; }
         public static Session Open()
         {
-            int st = _createSession(out IntPtr s);
+            EnsureAvailable();
+            int st = _createSession!(out IntPtr s);
             if (st != 0) throw new NvApiException("无法打开 NVIDIA 驱动设置会话", st);
-            st = _load(s);
-            if (st != 0) { _destroy(s); throw new NvApiException("无法读取 NVIDIA 驱动设置", st); }
+            st = _load!(s);
+            if (st != 0) { _destroy!(s); throw new NvApiException("无法读取 NVIDIA 驱动设置", st); }
             return new Session(s);
         }
-        public void Dispose() { if (Handle != IntPtr.Zero) { _destroy(Handle); Handle = IntPtr.Zero; } }
+        public void Dispose() { if (Handle != IntPtr.Zero) { _destroy!(Handle); Handle = IntPtr.Zero; } }
     }
 
     private static IntPtr FindProfile(IntPtr session, string? profileName)
     {
         if (profileName == null)
         {
-            int st = _getGlobal(session, out IntPtr g);
+            int st = _getGlobal!(session, out IntPtr g);
             if (st != 0 || g == IntPtr.Zero) throw new NvApiException("无法获取全局设置配置", st);
             return g;
         }
@@ -285,7 +329,7 @@ public static class NvDrs
         try
         {
             Marshal.StructureToPtr(new UniStr { Value = profileName }, ptr, false);
-            int st = _findProfile(session, ptr, out IntPtr p);
+            int st = _findProfile!(session, ptr, out IntPtr p);
             if (st != 0 || p == IntPtr.Zero) throw new NvApiException(Loc.F("找不到程序配置“{0}”", profileName), st);
             return p;
         }
@@ -299,7 +343,7 @@ public static class NvDrs
         try
         {
             Marshal.StructureToPtr(info, ptr, false);
-            int st = _getInfo(session, profile, ptr);
+            int st = _getInfo!(session, profile, ptr);
             if (st != 0) throw new NvApiException("无法读取配置信息", st);
             return Marshal.PtrToStructure<DRSProfileV1>(ptr);
         }
@@ -313,7 +357,7 @@ public static class NvDrs
         try
         {
             Marshal.StructureToPtr(s, ptr, false);
-            int st = _getSetting(session, profile, id, ptr);
+            int st = _getSetting!(session, profile, id, ptr);
             if (st == -160) return (null, 3);
             if (st != 0) throw new NvApiException(Loc.F("读取 3D 设置 0x{0:X8} 失败", id), st);
             s = Marshal.PtrToStructure<DRSSettingV1>(ptr);
@@ -324,7 +368,7 @@ public static class NvDrs
 
     private static void DeleteSetting(IntPtr session, IntPtr profile, uint id)
     {
-        int st = _deleteSetting(session, profile, id);
+        int st = _deleteSetting!(session, profile, id);
         if (st != 0 && st != -160) throw new NvApiException(Loc.F("清除 3D 设置 0x{0:X8} 失败", id), st);
     }
 
@@ -342,7 +386,7 @@ public static class NvDrs
         try
         {
             Marshal.StructureToPtr(s, ptr, false);
-            int st = _setSetting(session, profile, ptr);
+            int st = _setSetting!(session, profile, ptr);
             if (st != 0) throw new NvApiException(Loc.F("写入 3D 设置 0x{0:X8} 失败", id), st);
         }
         finally { Marshal.FreeHGlobal(ptr); }
@@ -350,7 +394,7 @@ public static class NvDrs
 
     private static void Save(IntPtr session)
     {
-        int st = _save(session);
+        int st = _save!(session);
         if (st != 0) throw new NvApiException("保存 NVIDIA 驱动设置失败", st);
     }
 
@@ -361,13 +405,14 @@ public static class NvDrs
     {
         return Task.Run(() =>
         {
+            EnsureAvailable();
             lock (Sync)
             {
                 uint count = 65535;
                 IntPtr buffer = Marshal.AllocHGlobal((int)count * 4);
                 try
                 {
-                    int st = _enumAvailableIds(buffer, ref count);
+                    int st = _enumAvailableIds!(buffer, ref count);
                     if (st != 0) throw new NvApiException("无法读取驱动支持的 3D 设置列表", st);
                     var set = new HashSet<uint>();
                     for (uint i = 0; i < count; i++)
@@ -461,13 +506,13 @@ public static class NvDrs
             lock (Sync)
             {
                 using var s = Session.Open();
-                int st = _getNum(s.Handle, out uint count);
+                int st = _getNum!(s.Handle, out uint count);
                 if (st != 0) throw new NvApiException("无法枚举 NVIDIA 程序配置", st);
 
                 var list = new List<DrsProfileInfo>();
                 for (uint i = 0; i < count; i++)
                 {
-                    if (_enumProfiles(s.Handle, i, out IntPtr ph) != 0 || ph == IntPtr.Zero) continue;
+                    if (_enumProfiles!(s.Handle, i, out IntPtr ph) != 0 || ph == IntPtr.Zero) continue;
                     DRSProfileV1 info;
                     try { info = GetInfo(s.Handle, ph); } catch { continue; }
                     if (info.IsPredefined != 0 && info.NumApps == 0) continue;
@@ -484,7 +529,7 @@ public static class NvDrs
                                 uint cnt = 1;
                                 var zero = new DRSApplicationV1 { Version = AppVer, AppName = "", FriendlyName = "", LauncherName = "" };
                                 Marshal.StructureToPtr(zero, appPtr, false);
-                                if (_enumApps(s.Handle, ph, a, ref cnt, appPtr) != 0) break;
+                                if (_enumApps!(s.Handle, ph, a, ref cnt, appPtr) != 0) break;
                                 var app = Marshal.PtrToStructure<DRSApplicationV1>(appPtr);
                                 if (!string.IsNullOrWhiteSpace(app.AppName)) apps.Add(app.AppName.Replace('/', '\\'));
                             }
@@ -526,7 +571,7 @@ public static class NvDrs
                 {
                     var np = new DRSProfileV1 { Version = ProfileVer, Name = name, GpuSupport = 7, IsPredefined = 0, NumApps = 0, NumSettings = 0 };
                     Marshal.StructureToPtr(np, pi, false);
-                    int st = _createProfile(s.Handle, pi, out created);
+                    int st = _createProfile!(s.Handle, pi, out created);
                     if (st != 0 || created == IntPtr.Zero) throw new NvApiException("创建程序配置失败", st);
 
                     var app = new DRSApplicationV1
@@ -536,7 +581,7 @@ public static class NvDrs
                     };
                     appPtr = Marshal.AllocHGlobal(Marshal.SizeOf<DRSApplicationV1>());
                     Marshal.StructureToPtr(app, appPtr, false);
-                    st = _createApp(s.Handle, created, appPtr);
+                    st = _createApp!(s.Handle, created, appPtr);
                     if (st != 0) throw new NvApiException("无法将程序添加到配置", st);
 
                     Save(s.Handle);
@@ -544,7 +589,7 @@ public static class NvDrs
                 }
                 catch
                 {
-                    if (created != IntPtr.Zero) { try { _deleteProfile(s.Handle, created); Save(s.Handle); } catch { } }
+                    if (created != IntPtr.Zero) { try { _deleteProfile!(s.Handle, created); Save(s.Handle); } catch { } }
                     throw;
                 }
                 finally
@@ -562,7 +607,7 @@ public static class NvDrs
         try
         {
             Marshal.StructureToPtr(new UniStr { Value = name }, ptr, false);
-            return _findProfile(session, ptr, out IntPtr p) == 0 ? p : IntPtr.Zero;
+            return _findProfile!(session, ptr, out IntPtr p) == 0 ? p : IntPtr.Zero;
         }
         finally { Marshal.FreeHGlobal(ptr); }
     }
@@ -577,7 +622,7 @@ public static class NvDrs
                 IntPtr p = FindProfile(s.Handle, name);
                 var info = GetInfo(s.Handle, p);
                 if (info.IsPredefined != 0) throw new NvApiException("NVIDIA 预设配置不能删除", -158);
-                int st = _deleteProfile(s.Handle, p);
+                int st = _deleteProfile!(s.Handle, p);
                 if (st != 0) throw new NvApiException("删除程序配置失败", st);
                 Save(s.Handle);
             }

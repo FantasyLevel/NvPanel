@@ -78,9 +78,14 @@ public sealed class AppSettings
         try
         {
             Directory.CreateDirectory(Folder);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(Current, new JsonSerializerOptions { WriteIndented = true }));
+            string temp = FilePath + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(Current, new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temp, FilePath, overwrite: true); // atomic replace: a crash never leaves a half-written settings.json
         }
-        catch { /* preferences are non-critical */ }
+        catch (Exception ex)
+        {
+            Logger.Error("Failed to save settings", ex);
+        }
     }
 
     public static void SetLanguage(string language)

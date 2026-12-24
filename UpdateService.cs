@@ -30,21 +30,9 @@ public static class UpdateService
     private const string ReleasesAtomUrl = RepoUrl + "/releases.atom";
     private static readonly XNamespace AtomNs = "http://www.w3.org/2005/Atom";
 
-    public static Version CurrentVersion => Normalize(Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0));
+    public static Version CurrentVersion => AppVersion.Numeric;
 
-    public static string CurrentVersionString
-    {
-        get
-        {
-            var info = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-            if (!string.IsNullOrWhiteSpace(info))
-            {
-                string v = info.Split('+')[0].Trim();
-                if (v.Length > 0 && char.IsDigit(v[0])) return v;
-            }
-            return Format(CurrentVersion);
-        }
-    }
+    public static string CurrentVersionString => AppVersion.Display;
 
     private static Version Normalize(Version v) => new(Math.Max(0, v.Major), Math.Max(0, v.Minor), Math.Max(0, v.Build));
 
@@ -82,16 +70,16 @@ public static class UpdateService
     private static bool TryParseTag(string tag, out Version core, out bool prerelease, out string versionString)
     {
         versionString = tag.Trim().TrimStart('v', 'V');
-        string corePart = versionString;
-        int dash = versionString.IndexOf('-');
-        prerelease = dash >= 0;
-        if (prerelease) corePart = versionString[..dash];
-        if (Version.TryParse(corePart, out var parsed))
+        var m = Regex.Match(versionString, @"^(\d+)\.(\d+)\.(\d+)");
+        if (m.Success)
         {
-            core = Normalize(parsed);
+            core = new Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value));
+            // A '-' suffix or a trailing letter suffix (e.g. 1.9.3a) counts as a pre-release-style build.
+            prerelease = versionString.Length > m.Length;
             return true;
         }
         core = new Version(0, 0, 0);
+        prerelease = false;
         return false;
     }
 
@@ -256,6 +244,28 @@ public static class UpdateService
         catch { return null; }
     }
 
+    /// <summary>Downloads SHA256SUMS.txt from the release page and returns the published SHA-256 for the given asset, or null if unavailable.</summary>
+    public static async Task<string?> FetchPublishedSha256Async(string tag, string assetFileName, CancellationToken ct = default)
+    {
+        try
+        {
+            string url = $"{RepoUrl}/releases/download/{Uri.EscapeDataString(tag)}/SHA256SUMS.txt";
+            using var http = CreateClient(TimeSpan.FromSeconds(15), acceptJson: false);
+            string text = await http.GetStringAsync(url, ct);
+            foreach (string raw in text.Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.Length == 0) continue;
+                var m = Regex.Match(line, @"^([0-9a-fA-F]{64})\s+\*?(.+)$");
+                if (!m.Success) continue;
+                if (string.Equals(m.Groups[2].Value.Trim(), assetFileName, StringComparison.OrdinalIgnoreCase))
+                    return m.Groups[1].Value.ToLowerInvariant();
+            }
+        }
+        catch { }
+        return null;
+    }
+
     public static async Task<string> DownloadToCacheAsync(UpdateInfo info, IProgress<double>? progress, CancellationToken ct = default)
     {
         if (string.IsNullOrEmpty(info.PortableAssetUrl))
@@ -272,6 +282,12 @@ public static class UpdateService
         {
             await DownloadAsync(info.PortableAssetUrl, part, progress, ct);
             string sha = ComputeSha256(part);
+            // Compare against the SHA256SUMS.txt published with the GitHub Release (not just our own hash).
+            string? published = await FetchPublishedSha256Async(info.TagName, Path.GetFileName(zip), ct);
+            if (published == null)
+                throw new InvalidOperationException(Loc.T("无法获取发布页的 SHA256SUMS.txt，已取消更新。"));
+            if (!string.Equals(published, sha, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException(Loc.F("更新包 SHA256 与发布页不一致（期望 {0}，实际 {1}）", published, sha));
             if (File.Exists(zip)) File.Delete(zip);
             File.Move(part, zip);
             File.WriteAllText(GetShaPath(zip), sha);

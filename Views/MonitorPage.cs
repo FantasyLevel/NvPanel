@@ -57,13 +57,13 @@ public sealed class MonitorPage : UserControl
         _gpuSub.HorizontalAlignment = HorizontalAlignment.Right;
         _gpuGraph = new HistoryGraph(Palette.AccentBright.Color, 100, autoScale: false, minAutoMax: 100, v => $"{v:0}%", 150);
         var gpuCard = Ui.V(12);
-        gpuCard.Children.Add(BuildHeader("GPU", Palette.AccentBright, "GPU 利用率", "3D 引擎 / 显存控制器 / 视频引擎 / 总线", _gpuValue, _gpuSub));
+        gpuCard.Children.Add(BuildHeader("GPU", Palette.AccentBright, "GPU 利用率", "3D 引擎 / 帧缓冲 / 视频引擎 / 总线", _gpuValue, _gpuSub));
         gpuCard.Children.Add(_gpuGraph);
 
         var engines = new Grid { ColumnSpacing = 14 };
         for (int i = 0; i < 4; i++) engines.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         AddEngineCell(engines, 0, "3D 引擎", _eng3d);
-        AddEngineCell(engines, 1, "显存控制器", _engMemCtrl);
+        AddEngineCell(engines, 1, "帧缓冲", _engMemCtrl);
         AddEngineCell(engines, 2, "视频引擎", _engVideo);
         AddEngineCell(engines, 3, "总线", _engBus);
         gpuCard.Children.Add(engines);

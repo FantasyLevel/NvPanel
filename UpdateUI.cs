@@ -168,7 +168,7 @@ public static class UpdateUI
                 string sha = UpdateService.ComputeSha256(UpdateService.GetCacheZipPath(info));
                 status.Text = Loc.T("更新已下载并通过 SHA256 校验，可立即安装。");
                 status.Visibility = Visibility.Visible;
-                shaText.Text = "SHA256: " + sha;
+                shaText.Text = "SHA256: " + sha + Loc.T("（与发布页 SHA256SUMS.txt 一致）");
                 shaText.Visibility = Visibility.Visible;
             }
             else
@@ -214,10 +214,16 @@ public static class UpdateUI
                     status.Text = Loc.T("正在等待后台下载完成…");
                 });
 
+                status.Text = Loc.T("正在核对发布页 SHA256…");
                 string sha = await Task.Run(() => UpdateService.ComputeSha256(zip));
+                string? published = await UpdateService.FetchPublishedSha256Async(info.TagName, Path.GetFileName(zip));
+                if (published == null)
+                    throw new InvalidOperationException(Loc.T("无法获取发布页的 SHA256SUMS.txt，无法验证更新包。"));
+                if (!string.Equals(published, sha, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(Loc.T("更新包 SHA256 与发布页不一致，已取消更新。"));
                 progress.IsIndeterminate = false;
                 progress.Value = 100;
-                shaText.Text = "SHA256: " + sha;
+                shaText.Text = "SHA256: " + sha + Loc.T("（与发布页 SHA256SUMS.txt 一致）");
                 shaText.Visibility = Visibility.Visible;
                 status.Text = Loc.T("SHA256 校验通过，正在备份当前版本以便回滚…");
 
@@ -269,7 +275,7 @@ public static class UpdateUI
                 if (isClosed()) return;
                 status.Text = Loc.T("更新包已在后台下载完成，可立即安装。");
                 status.Foreground = Palette.TextSecondary;
-                shaText.Text = "SHA256: " + sha;
+                shaText.Text = "SHA256: " + sha + Loc.T("（与发布页 SHA256SUMS.txt 一致）");
                 shaText.Visibility = Visibility.Visible;
             });
         }

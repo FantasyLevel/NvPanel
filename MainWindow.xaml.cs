@@ -38,6 +38,7 @@ public sealed partial class MainWindow : Window
     private SetupWizard? _wizard;
     private MiniMonitorWindow? _mini;
     private bool _monitoringPaused;
+    private bool _tickRunning;
     private string _lastTrayTooltip = "";
     private readonly bool _startHidden;
     private DispatcherTimer? _updateCheckTimer;
@@ -135,7 +136,17 @@ public sealed partial class MainWindow : Window
         AppSettings.AdvancedMenuChanged += OnAdvancedMenuChanged;
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(AppSettings.GetMonitoringIntervalMs()) };
-        _timer.Tick += (_, _) => { NvContext.Refresh(); CheckSystemTheme(); };
+        _timer.Tick += async (_, _) =>
+        {
+            if (_tickRunning) return;
+            _tickRunning = true;
+            try
+            {
+                await NvContext.RefreshAsync();
+                CheckSystemTheme();
+            }
+            finally { _tickRunning = false; }
+        };
         _timer.Start();
 
         RootGrid.Loaded += (_, _) =>
@@ -330,6 +341,8 @@ public sealed partial class MainWindow : Window
         _monitoringPaused = !_monitoringPaused;
         if (_monitoringPaused)
         {
+            // Safety: never leave a manual fan / fan curve running without the 85°C watchdog.
+            _advanced?.StopAdvancedControls();
             _timer.Stop();
             SideStatusText.Text = Loc.T("实时监控已暂停");
             _lastTrayTooltip = "NV Panel · " + Loc.T("已暂停");
@@ -419,14 +432,14 @@ public sealed partial class MainWindow : Window
 
     private string BuildFooterText()
     {
-        if (_monitoringPaused) return Loc.T("v1.9.3 · 实时监控已暂停");
+        if (_monitoringPaused) return $"v{AppVersion.Display} · {Loc.T("实时监控已暂停")}";
         string interval = AppSettings.Current.MonitoringSpeed switch
         {
             "slow" => Loc.T("2 秒"),
             "fast" => Loc.T("0.5 秒"),
             _ => Loc.T("1 秒"),
         };
-        return Loc.F("v1.9.3 · 实时监控（每 {0}）", interval);
+        return $"v{AppVersion.Display} · {Loc.F("实时监控（每 {0}）", interval)}";
     }
 
     private void OnMonitoringChanged()

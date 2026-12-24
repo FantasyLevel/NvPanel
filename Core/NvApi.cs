@@ -601,7 +601,8 @@ public sealed class NvApi : IDisposable
             return false;
         }
 
-        level = Math.Clamp(level, 0, 100);
+        // Hard safety floor: even non-UI callers cannot stop a fan (30% minimum, same as the UI sliders).
+        level = Math.Clamp(level, 30, 100);
         IntPtr ptr = IntPtr.Zero;
         IntPtr outPtr = IntPtr.Zero;
         try

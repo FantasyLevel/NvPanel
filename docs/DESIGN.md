@@ -117,7 +117,7 @@ NvContext（NVAPI 实例、最近一次遥测、Updated 事件）
 | SYS GetDriverAndBranchVersion | `0x2926AAAD` | 38908 → `389.08`，分支 `r387_00` |
 | GPU GetThermalSettings | `0xE3640A56` | 先试 V2 再试 V1；取 target=1（GPU 核心）传感器 |
 | GPU GetMemoryInfo | `0x07F9B368` | 已用 = Dedicated − Available |
-| GPU GetDynamicPstatesInfoEx | `0x60DED2ED` | 域 0/1/2/3 = GPU / 显存控制器 / 视频 / 总线 |
+| GPU GetDynamicPstatesInfoEx | `0x60DED2ED` | 域 0/1/2/3 = GPU / 帧缓冲 / 视频 / 总线 |
 | GPU GetAllClockFrequencies | `0xDCB616C3` | V2/V1 降级；域 0 核心、4 显存、7 处理器、8 视频 |
 | GPU GetTachReading | `0x5F608315` | 旧式单一风扇 RPM，不支持时忽略 |
 | GPU ClientFanCoolersGetStatus / GetControl / SetControl | `0x35AED5E8` / `0x814B209F` / `0xA58971A5` | 现代逐风扇状态与手动/自动控制（可选接口，缺失时跳过）；结构 1704 / 1452 字节，版本 1 |
@@ -317,7 +317,7 @@ NvContext（NVAPI 实例、最近一次遥测、Updated 事件）
 ### 3.15 托盘增强、迷你监控条与更新系统增强（v1.9.3）
 
 - **托盘菜单与提示**：`TrayIcon` 改为接收 `TrayMenuActions`，右键菜单动态生成“打开主界面 / 面板设置 / 显示迷你监控条(勾选) / 主题模式子菜单(Auto/Light/Dark 勾选) / 暂停/恢复监控 / 检查更新… / 退出”；`MainWindow.UpdateLiveSurfaces()` 把温度/GPU/显存拼成 tooltip（如 `NV Panel · 52°C · GPU 12% · VRAM 47 MB`）并仅在文本变化时调用 `NIM_MODIFY`。`Pause Monitoring` 停止/恢复遥测 `DispatcherTimer`、侧栏页脚显示“Live monitoring paused”，托盘与迷你条同步显示 Paused；暂停期间主题自动跟随也停止。
-- **迷你监控悬浮字（v1.9.3 重做）**：`MiniMonitorWindow` 改为原生 Win32 分层弹窗（`WS_POPUP` + `WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE`，`SetLayeredWindowAttributes(LWA_COLORKEY)` 使用色键 RGB(2,3,4) 实现真正透明背景），置于工作区左上角（约 22px 边距），GDI `DrawTextW` 绘制带偏移阴影的白色/ NVIDIA 绿色文字（Segoe UI 多字号），透明像素点击穿透，文字区域 `WM_NCHITTEST` 返回 `HTCAPTION` 可拖动；`WM_MOUSEACTIVATE` 返回 `MA_NOACTIVATE` 不抢焦点。普通模式显示温度、GPU 占用、显存、核心/显存频率；当 `Elevation.IsAdministrator() && AdvancedMenuEnabled` 时高度扩展到 138px 并显示 3D/显存控制器/视频/总线引擎占用、处理器频率、视频引擎频率（NVENC/NVDEC）、风扇 RPM 与 `POWER —`（第二阶段接入）。`MainWindow.OnAdvancedMenuChanged` 调用 `_mini.SetAdvancedEnabled(...)` 实时切换；`UpdateLiveSurfaces` 直接把 `NvContext.Telemetry` 传给 `_mini.UpdateTelemetry(t, paused)` 触发 `InvalidateRect` 重绘；`ForceClose` 销毁窗口并释放字体/画刷。设置仍由 `ShowMiniMonitor` 保存，托盘/面板设置开关控制，`--tray` 隐藏启动时不自动显示。
+- **迷你监控悬浮字（v1.9.3 重做）**：`MiniMonitorWindow` 改为原生 Win32 分层弹窗（`WS_POPUP` + `WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE`，`SetLayeredWindowAttributes(LWA_COLORKEY)` 使用色键 RGB(2,3,4) 实现真正透明背景），置于工作区左上角（约 22px 边距），GDI `DrawTextW` 绘制带偏移阴影的白色/ NVIDIA 绿色文字（Segoe UI 多字号），透明像素点击穿透，文字区域 `WM_NCHITTEST` 返回 `HTCAPTION` 可拖动；`WM_MOUSEACTIVATE` 返回 `MA_NOACTIVATE` 不抢焦点。普通模式显示温度、GPU 占用、显存、核心/显存频率；当 `Elevation.IsAdministrator() && AdvancedMenuEnabled` 时高度扩展到 138px 并显示 3D/帧缓冲/视频/总线引擎占用、处理器频率、视频引擎频率（NVENC/NVDEC）、风扇 RPM 与 `POWER —`（第二阶段接入）。`MainWindow.OnAdvancedMenuChanged` 调用 `_mini.SetAdvancedEnabled(...)` 实时切换；`UpdateLiveSurfaces` 直接把 `NvContext.Telemetry` 传给 `_mini.UpdateTelemetry(t, paused)` 触发 `InvalidateRect` 重绘；`ForceClose` 销毁窗口并释放字体/画刷。设置仍由 `ShowMiniMonitor` 保存，托盘/面板设置开关控制，`--tray` 隐藏启动时不自动显示。
 - **更新预下载与 SHA256**：检测到新版本时 `UpdateService.StartPrefetch()` 在后台线程把便携 zip 下到 `%LOCALAPPDATA%\NVPanel\updates\cache\NVPanel-<ver>-win-x64-portable.zip.part`，完成后计算 SHA256、改名并写 `.sha256` 伴随文件；`IsCacheValid()` 每次比对 SHA256 才复用缓存。更新弹窗在后台下载完成或打开时已有缓存的情况下显示可复制的 `SHA256: <hex>`；点击立即更新走 `EnsureCachedAsync()`（等待预下载或自行下载），完成后再算一次 SHA256 并显示，然后才备份/安装。下载失败会删除 `.part`。
 - **回滚备份**：`BackupCurrentApp()` 在覆盖前把当前程序目录完整复制到 `%LOCALAPPDATA%\NVPanel\rollback\<当前版本>\`（只保留最近一次），更新脚本/离线安装脚本覆盖并重启；面板设置 Updates 卡片在检测到备份时显示“保留上一版本：vX”与“回滚到 vX”按钮，确认后运行隐藏 PowerShell 等待进程退出、把备份目录覆盖回程序目录并重启，`settings.json` 不受影响。
 - **更新通道**：`AppSettings.UpdateChannel` 默认 `stable`，可选 `preview`；`GetLatestAsync(channel)` 从 Atom 条目中筛选：带 `-` 后缀的 tag 视为预发布，stable 跳过；`UpdateInfo.Prerelease` 与 `VersionString` 保留后缀，版本比较先比数字版本，同核心版本时正式版优先于预发布版。`UpdateChannelChanged` 通过 `UpdatesSettingChanged` 事件让设置页按钮实时刷新。
@@ -327,7 +327,7 @@ NvContext（NVAPI 实例、最近一次遥测、Updated 事件）
 ### 3.16 监控页（v1.9.3）
 
 - 侧边栏在“概览”下方新增 `NavMonitor`（Tag=`monitor`，`NavMonitorText`，图标 `E9D9`），始终显示；`MainWindow.CreatePages` / `_nav` / `SelectPage`（`_monitor.SetVisible`、`OnActivated`）已接入。
-- `MonitorHistory`：静态滚动缓存 `List<MonitorSample>`，`MainWindow.UpdateTelemetry()` 每次 NVAPI 刷新采样调用 `Record(t)`（暂停时不记录，180ms 内重复调用去重），按时间裁剪到 60 秒；样本包含温度、GPU/显存控制器/视频/总线占用、显存已用/总量/共享、核心/显存频率及各自可用标志，因此切换主题/语言重建页面不会丢失历史。
+- `MonitorHistory`：静态滚动缓存 `List<MonitorSample>`，`MainWindow.UpdateTelemetry()` 每次 NVAPI 刷新采样调用 `Record(t)`（暂停时不记录，180ms 内重复调用去重），按时间裁剪到 60 秒；样本包含温度、GPU/帧缓冲/视频/总线占用、显存已用/总量/共享、核心/显存频率及各自可用标志，因此切换主题/语言重建页面不会丢失历史。
 - `MonitorPage`（`Views/MonitorPage.cs`）：任务管理器风格卡片布局——整行“GPU 利用率”卡（当前值、60 秒峰值、150px 图 + 四个引擎小指标）；2×2 网格：专用显存（固定上限=总显存，当前值/百分比/共享显存）、GPU 温度（0–100°C）、核心频率与显存频率（自动按观测最大值取整 1000/500/1000 步进放大）；页脚显示刷新间隔并订阅 `AppSettings.MonitoringChanged` 实时更新。
 - `HistoryGraph`：纯 WinUI 图形绘制（Canvas + Rectangle 网格 + Polygon 半透明面积 + Polyline 折线 + 最新点圆点 + max/half/now 文本标签），x 轴以最新采样时间为右端、固定 60 秒时间窗按样本时间戳布局，因此 0.5s/1s/2s 采样速率自适应点数；`SizeChanged` 时重绘，区域裁剪 `RectangleGeometry`。
 - 采样频率完全复用主窗口遥测 `DispatcherTimer`（`MonitoringSpeed`）；不新增额外 NVAPI 轮询。
@@ -338,6 +338,19 @@ NvContext（NVAPI 实例、最近一次遥测、Updated 事件）
 - **侧边栏**：`MainWindow.xaml` 在 `NavAbout`（驱动程序）下方新增 `NavAdvanced`（Tag=`advanced`，图标 `E7EF`，默认 `Collapsed`），文案“高级控制 / Advanced Controls”。
 - **AdvancedControlsPage**：权限与能力检测卡片（当前权限、FanCoolers、频率读取、功耗上限状态）；风扇卡片复用 `NvApi.SetFanManual` / `RestoreAutoFan`：手动滑块（按驱动 FanMinLevel/FanMaxLevel 限幅）+ 应用 + 恢复自动；温度曲线 4 节点 40/55/70/85°C（默认 30/45/70/100%，滑块 30–100%），启用后 `DispatcherTimer(2000ms)` 读取最新 `NvContext.Telemetry.TemperatureC` 做分段线性插值并写入手动档位，`NvContext.SetFanManualState(true,target)` 使现有 85°C 看门狗生效；`NvContext.FanAutoRestored` 或温度≥85°C/温度不可读时停止曲线并恢复自动；曲线仅本次运行有效不保存。频率卡片只读展示核心/显存/处理器频率与“视频引擎频率（NVENC/NVDEC）”（驱动未报告该时钟域时显示“驱动未报告”）；功耗卡片明确说明第一阶段尚未接入电源策略接口的读取/写入（“—”不是硬件检测结论），第二阶段再于支持的显卡（如 RTX 5060）实测接入。
 - **安全**：页面 `Unloaded` 与 `StopAdvancedControls()` 停止曲线并尝试 `RestoreAutoFan`；不支持 FanCoolers 的显卡（如本机 NVS 5400M）所有风扇控件禁用并显示结论。频率偏移与功耗策略写入未包含在本版本。
+
+### 3.18 1.9.3a 安全与可维护性补丁
+
+- **暂停监控不再绕过看门狗**：`TogglePauseMonitoring()` 在暂停前调用 `_advanced.StopAdvancedControls()`，停止风扇曲线并在已接管风扇时调用 `RestoreAutoFan()`；只有恢复自动后才停止采样定时器。
+- **全局异常处理与日志**：新增 `Logger`（`%LOCALAPPDATA%\NVPanel\logs\nvpanel.log`，2MB 轮转）；`App` 订阅 `UnhandledException` / `AppDomain.UnhandledException` / `TaskScheduler.UnobservedTaskException` / `ProcessExit`，记录异常并尽力 `NvContext.RestoreFanOnExit()`；NVAPI 初始化/读取失败写入日志。
+- **DRS 惰性容错**：`NvDrs` 改为静态构造函数中用 `TryD<T>()` 获取 17 个接口；缺失接口不再抛 `TypeInitializationException`，而是记录缺失列表，`EnsureAvailable()` 在使用时抛出可读 `NvApiException`，由 3D 设置页原有错误处理展示。
+- **核心层风扇安全下限**：`NvApi.SetFanManual()` 内部 `Math.Clamp(level, 30, 100)`，不再只依赖 UI 滑块。
+- **更新外部校验**：`UpdateService.FetchPublishedSha256Async()` 读取 Release 附件 `SHA256SUMS.txt`；下载缓存阶段即比对发布页 SHA256，不一致/缺失则取消并删除 `.part`；安装前再次获取发布页哈希比对；离线包若存在对应发布页校验则比对，缺失时明确提示仅显示本地 SHA256（本地哈希不等于发布者签名）。
+- **遥测移出 UI 线程**：`NvContext.RefreshAsync()` 在线程池调用 `ReadTelemetry()`（`ApiGate` 串行化 + `_refreshing` 防重入），回 UI 线程应用遥测与 85°C 看门狗并触发 `Updated`；`MainWindow` 定时器改为 `await RefreshAsync()`。手动 `NvContext.Refresh()` 仍可供按钮同步调用。
+- **设置原子写入**：`AppSettings.Save()` 先写 `settings.json.tmp` 再 `File.Move(..., overwrite:true)`，崩溃不会留下半截配置。
+- **版本集中管理**：新增 `AppVersion`（读取程序集 InformationalVersion，显示 `1.9.3a`，数值版本保持 `1.9.3.0`）；侧边栏页脚、面板设置徽章、About 说明、更新器当前版本均改用它；csproj `Version=1.9.3a` + `InformationalVersion=1.9.3a`，`DefaultLanguage=en-US`，移除未使用的 `AllowUnsafeBlocks`。
+- **术语修正**：NVAPI `GetDynamicPstatesInfoEx` 域 1 是 framebuffer，Monitor 页/悬浮窗标签由“显存控制器 / MC”改为“帧缓冲 / FB”。
+- **工程可读性**：新增 `.editorconfig`；README 重写为精简版；README 过时的 340×64 右下角描述已移除。
 
 ## 4. 跨显卡兼容策略与限制
 

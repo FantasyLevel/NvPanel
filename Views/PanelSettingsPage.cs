@@ -35,7 +35,7 @@ public sealed class PanelSettingsPage : UserControl
             AppSettings.UpdatesSettingChanged -= OnUpdatesSettingChanged;
             AppSettings.MiniMonitorChanged -= OnMiniMonitorSettingChanged;
         };
-        page.Children.Add(Ui.PageHeader("面板设置", "自定义主题与配色、界面语言、显示的页面与概览组件，修改会立即生效并自动保存", Ui.Badge("v1.9.3", Palette.AccentBright)));
+        page.Children.Add(Ui.PageHeader("面板设置", "自定义主题与配色、界面语言、显示的页面与概览组件，修改会立即生效并自动保存", Ui.Badge("v" + AppVersion.Display, Palette.AccentBright)));
 
         // ---------- appearance: theme + accent colour ----------
         page.Children.Add(BuildAppearanceCard(cfg));
@@ -504,12 +504,28 @@ public sealed class PanelSettingsPage : UserControl
             if (file == null) return;
 
             var (version, zipPath, sha, _) = await UpdateService.PrepareOfflinePackageAsync(file.Path);
+            string? published = await UpdateService.FetchPublishedSha256Async("v" + version, $"NVPanel-{version}-win-x64-portable.zip");
+            string shaNote;
+            if (published == null)
+            {
+                shaNote = Loc.T("（未找到发布页校验文件，仅显示本地 SHA256）");
+            }
+            else if (!string.Equals(published, sha, StringComparison.OrdinalIgnoreCase))
+            {
+                try { File.Delete(zipPath); } catch { }
+                ShowUpdatesInfo(Loc.T("离线更新包 SHA256 与发布页不一致，已取消。"), InfoBarSeverity.Error);
+                return;
+            }
+            else
+            {
+                shaNote = Loc.T("（与发布页 SHA256SUMS.txt 一致）");
+            }
             var confirm = new ContentDialog
             {
                 Title = Loc.T("安装离线更新包？"),
                 Content = new TextBlock
                 {
-                    Text = Loc.F("将从文件安装 v{0}（SHA256：{1}）。当前版本 v{2} 会先备份，用户设置不会改变。", version, sha, UpdateService.CurrentVersionString),
+                    Text = Loc.F("将从文件安装 v{0}（SHA256：{1}{2}）。当前版本 v{3} 会先备份，用户设置不会改变。", version, sha, shaNote, UpdateService.CurrentVersionString),
                     TextWrapping = TextWrapping.Wrap,
                 },
                 PrimaryButtonText = Loc.T("确定"),

@@ -8,6 +8,7 @@
     <Version>1.9.3</Version>
     <AssemblyVersion>1.9.3.0</AssemblyVersion>
     <FileVersion>1.9.3.0</FileVersion>
+    <InformationalVersion>1.9.3a</InformationalVersion>
     <Product>NV Panel</Product>
     <AssemblyTitle>NV Panel — NVIDIA 显卡控制台</AssemblyTitle>
     <Description>基于 WinUI 3 的 NVIDIA 显卡控制面板，通过 NVAPI / DRS 管理显示、3D 设置与实时监控。</Description>
@@ -26,9 +27,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <SatelliteResourceLanguages>zh-Hans;en-US</SatelliteResourceLanguages>
-    <DefaultLanguage>zh-CN</DefaultLanguage>
+    <DefaultLanguage>en-US</DefaultLanguage>
     <DefaultItemExcludes>$(DefaultItemExcludes);release\**;dist\**</DefaultItemExcludes>
   </PropertyGroup>
 
