@@ -36,7 +36,7 @@ public sealed class AdvancedControlsPage : UserControl
     private readonly TextBlock _clocksCapability = Ui.T("—", 12, Palette.TextSecondary);
 
     private readonly TextBlock _powerValue = Ui.T("—", 24, Palette.TextPrimary, FontWeights.SemiBold, false);
-    private readonly TextBlock _powerCapability = Ui.T("第一阶段尚未接入功耗读取；不是硬件检测结论。", 12, Palette.TextSecondary);
+    private readonly TextBlock _powerCapability = Ui.T("Power reading is not implemented yet in Phase 1; this is not a hardware verdict.", 12, Palette.TextSecondary);
 
     private readonly DispatcherTimer _curveTimer;
     private bool _curveRunning;
@@ -60,20 +60,20 @@ public sealed class AdvancedControlsPage : UserControl
         var adminBadge = Ui.H(8);
         adminBadge.Children.Add(new XEllipse { Width = 7, Height = 7, Fill = Palette.Amber, VerticalAlignment = VerticalAlignment.Center });
         adminBadge.Children.Add(Ui.T("ADMIN · EXPERIMENTAL", 12, Palette.TextSecondary, FontWeights.SemiBold, false));
-        page.Children.Add(Ui.PageHeader("高级控制", "仅在管理员权限下显示；第一阶段提供风扇控制/曲线与频率、功耗只读能力检测。", Ui.Card(adminBadge, new Thickness(10, 4, 10, 4), radius: 8)));
+        page.Children.Add(Ui.PageHeader("Advanced Controls", "Administrator-only; Phase 1 provides fan control/curve plus read-only clock and power capability checks.", Ui.Card(adminBadge, new Thickness(10, 4, 10, 4), radius: 8)));
 
         // ---------- capabilities ----------
         var capStack = Ui.V(0);
-        capStack.Children.Add(SectionHead("SYS", Palette.Amber, "权限与能力检测", "高级控制仅对当前运行的管理员实例生效，退出后恢复驱动默认策略。"));
+        capStack.Children.Add(SectionHead("SYS", Palette.Amber, "Privileges & capability check", "Advanced controls apply only to the current elevated session and restore driver defaults on exit."));
         capStack.Children.Add(Ui.Divider(10, 10));
         var capGrid = new Grid { ColumnSpacing = 12, RowSpacing = 8 };
         capGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         capGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        AddCapability(capGrid, 0, "当前权限", Loc.T("管理员"), Palette.AccentBright);
+        AddCapability(capGrid, 0, "Current privileges", Loc.T("Administrator"), Palette.AccentBright);
         // (engine labels: 3D / framebuffer (FB) / video / bus per NVAPI dynamic pstates semantics)
-        AddCapability(capGrid, 1, "风扇控制（FanCoolers）", "—", Palette.TextSecondary, out var fanCapValue);
-        AddCapability(capGrid, 2, "核心 / 显存频率", "—", Palette.TextSecondary, out var clockCapValue);
-        AddCapability(capGrid, 3, "功耗上限（计划第二阶段）", Loc.T("第一阶段未接入"), Palette.TextSecondary, out var powerCapValue);
+        AddCapability(capGrid, 1, "Fan control (FanCoolers)", "—", Palette.TextSecondary, out var fanCapValue);
+        AddCapability(capGrid, 2, "Core / memory clocks", "—", Palette.TextSecondary, out var clockCapValue);
+        AddCapability(capGrid, 3, "Power limit (planned for Phase 2)", Loc.T("Not implemented in Phase 1"), Palette.TextSecondary, out var powerCapValue);
         _capFan = fanCapValue;
         _capClock = clockCapValue;
         _capPower = powerCapValue;
@@ -82,7 +82,7 @@ public sealed class AdvancedControlsPage : UserControl
 
         // ---------- fan control + curve ----------
         var fanStack = Ui.V(0);
-        fanStack.Children.Add(SectionHead("FAN", Palette.AccentBright, "风扇控制与温度曲线", "复用 NVAPI FanCoolers；驱动不提供控制接口时下方控件会禁用并说明原因。"));
+        fanStack.Children.Add(SectionHead("FAN", Palette.AccentBright, "Fan control & temperature curve", "Uses NVAPI FanCoolers; controls are disabled with an explanation when the driver does not expose the interface."));
         fanStack.Children.Add(Ui.Divider(10, 10));
         fanStack.Children.Add(_fanStatus);
 
@@ -94,7 +94,7 @@ public sealed class AdvancedControlsPage : UserControl
 
         var manualHead = Ui.H(10);
         manualHead.Margin = new Thickness(0, 14, 0, 0);
-        manualHead.Children.Add(Ui.T("手动转速", 13.5, Palette.TextPrimary, FontWeights.SemiBold, false));
+        manualHead.Children.Add(Ui.T("Manual speed", 13.5, Palette.TextPrimary, FontWeights.SemiBold, false));
         _fanPercent.VerticalAlignment = VerticalAlignment.Center;
         manualHead.Children.Add(_fanPercent);
         fanStack.Children.Add(manualHead);
@@ -109,12 +109,12 @@ public sealed class AdvancedControlsPage : UserControl
 
         var fanButtons = Ui.H(10);
         fanButtons.Margin = new Thickness(0, 10, 0, 0);
-        _applyFanBtn = Ui.PrimaryButton("应用手动转速", "\uE73E");
+        _applyFanBtn = Ui.PrimaryButton("Apply manual speed", "\uE73E");
         _applyFanBtn.Height = 36;
         _applyFanBtn.Padding = new Thickness(14, 0, 14, 0);
         _applyFanBtn.Click += ApplyManualFan_Click;
         fanButtons.Children.Add(_applyFanBtn);
-        _autoFanBtn = Ui.GhostButton("恢复自动控制", "\uE7A7");
+        _autoFanBtn = Ui.GhostButton("Restore automatic", "\uE7A7");
         _autoFanBtn.Height = 36;
         _autoFanBtn.Padding = new Thickness(14, 0, 14, 0);
         _autoFanBtn.Click += RestoreAutoFan_Click;
@@ -122,8 +122,8 @@ public sealed class AdvancedControlsPage : UserControl
         fanStack.Children.Add(fanButtons);
 
         fanStack.Children.Add(Ui.Divider(14, 12));
-        fanStack.Children.Add(Ui.T("温度曲线", 13.5, Palette.TextPrimary, FontWeights.SemiBold, false));
-        var curveNote = Ui.T("按当前 GPU 温度在下列节点之间线性插值，每 2 秒写入一次手动转速；温度达到 85°C 会立即恢复自动控制。曲线不会保存，退出后恢复驱动默认。", 11.5, Palette.TextTertiary);
+        fanStack.Children.Add(Ui.T("Temperature curve", 13.5, Palette.TextPrimary, FontWeights.SemiBold, false));
+        var curveNote = Ui.T("Linearly interpolates the points below from the current GPU temperature and writes a manual fan level every 2 seconds; reaching 85°C immediately restores automatic control. The curve is not saved and driver defaults return on exit.", 11.5, Palette.TextTertiary);
         curveNote.Margin = new Thickness(0, 2, 0, 0);
         fanStack.Children.Add(curveNote);
 
@@ -172,7 +172,7 @@ public sealed class AdvancedControlsPage : UserControl
 
         var curveActions = Ui.H(10);
         curveActions.Margin = new Thickness(0, 12, 0, 0);
-        _curveToggleBtn = Ui.GhostButton("启用风扇曲线", "\uE9D9");
+        _curveToggleBtn = Ui.GhostButton("Enable fan curve", "\uE9D9");
         _curveToggleBtn.Height = 36;
         _curveToggleBtn.Padding = new Thickness(14, 0, 14, 0);
         _curveToggleBtn.Click += ToggleCurve_Click;
@@ -185,7 +185,7 @@ public sealed class AdvancedControlsPage : UserControl
 
         // ---------- clocks (read-only) ----------
         var clockStack = Ui.V(0);
-        clockStack.Children.Add(SectionHead("CLK", Palette.Purple, "频率（只读）", "第一阶段仅显示当前核心 / 显存频率与能力检测；第二阶段将在支持的显卡上开放偏移写入。"));
+        clockStack.Children.Add(SectionHead("CLK", Palette.Purple, "Clocks (read-only)", "Phase 1 shows current core/memory clocks and capability checks only; offset writes will be enabled for supported GPUs in Phase 2."));
         clockStack.Children.Add(Ui.Divider(10, 10));
         clockStack.Children.Add(_clocksCapability);
         var clockGrid = new Grid { ColumnSpacing = 14, RowSpacing = 10, Margin = new Thickness(0, 12, 0, 0) };
@@ -193,20 +193,20 @@ public sealed class AdvancedControlsPage : UserControl
         clockGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         clockGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         clockGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var coreBox = BuildReadonlyStat("核心频率", _coreClock);
+        var coreBox = BuildReadonlyStat("Core clock", _coreClock);
         Grid.SetRow(coreBox, 0); Grid.SetColumn(coreBox, 0); clockGrid.Children.Add(coreBox);
-        var memBox = BuildReadonlyStat("显存频率", _memClock);
+        var memBox = BuildReadonlyStat("Memory clock", _memClock);
         Grid.SetRow(memBox, 0); Grid.SetColumn(memBox, 1); clockGrid.Children.Add(memBox);
-        var procBox = BuildReadonlyStat("处理器频率", _procClock);
+        var procBox = BuildReadonlyStat("Processor clock", _procClock);
         Grid.SetRow(procBox, 1); Grid.SetColumn(procBox, 0); clockGrid.Children.Add(procBox);
-        var videoBox = BuildReadonlyStat("视频引擎频率（NVENC/NVDEC）", _videoClock);
+        var videoBox = BuildReadonlyStat("Video engine clock (NVENC/NVDEC)", _videoClock);
         Grid.SetRow(videoBox, 1); Grid.SetColumn(videoBox, 1); clockGrid.Children.Add(videoBox);
         clockStack.Children.Add(clockGrid);
         page.Children.Add(Ui.Card(clockStack, new Thickness(20, 16, 20, 18)));
 
         // ---------- power (read-only capability) ----------
         var powerStack = Ui.V(0);
-        powerStack.Children.Add(SectionHead("PWR", Palette.Amber, "功耗上限（计划第二阶段）", "第一阶段尚未接入功耗策略读取/写入；计划在第二阶段于支持的显卡（如 RTX 5060）上实测接入。"));
+        powerStack.Children.Add(SectionHead("PWR", Palette.Amber, "Power limit (planned for Phase 2)", "Power policy read/write is not implemented in Phase 1; planned for Phase 2 after testing on supported GPUs (e.g. RTX 5060)."));
         powerStack.Children.Add(Ui.Divider(10, 10));
         var powerRow = new Grid();
         powerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -221,7 +221,7 @@ public sealed class AdvancedControlsPage : UserControl
         page.Children.Add(Ui.Card(powerStack, new Thickness(20, 16, 20, 18)));
 
         // ---------- safety note ----------
-        var safety = Ui.T("安全说明：高级控制仅在管理员权限下可用；退出程序、撤销管理员授权或关闭“高级菜单”后会停止风扇曲线并恢复驱动默认风扇策略。频率偏移与功耗写入（第二阶段）尚未实现。", 11.5, Palette.TextTertiary);
+        var safety = Ui.T("Safety: Advanced Controls are available only as administrator; exiting, revoking administrator, or turning off Advanced menu stops the fan curve and restores the driver's default fan policy. Clock-offset and power writes (Phase 2) are not implemented yet.", 11.5, Palette.TextTertiary);
         page.Children.Add(safety);
         Content = root;
 
@@ -342,11 +342,11 @@ public sealed class AdvancedControlsPage : UserControl
         var t = NvContext.Telemetry;
         bool canControl = api != null && t.CanControlFan;
 
-        _capFan.Text = canControl ? Loc.T("可用") : Loc.T("不支持");
+        _capFan.Text = canControl ? Loc.T("Available") : Loc.T("Not supported");
         _capFan.Foreground = canControl ? Palette.AccentBright : Palette.TextSecondary;
-        _capClock.Text = t.HasClocks ? Loc.T("只读可用") : Loc.T("不支持");
+        _capClock.Text = t.HasClocks ? Loc.T("Read-only") : Loc.T("Not supported");
         _capClock.Foreground = t.HasClocks ? Palette.AccentBright : Palette.TextSecondary;
-        _capPower.Text = Loc.T("第一阶段未接入");
+        _capPower.Text = Loc.T("Not implemented in Phase 1");
 
         _fanRpm.Text = t.HasFan ? $"{t.FanRpm} RPM" : "—";
         _fanTemp.Text = t.HasTemperature ? $"{t.TemperatureC} °C" : "—";
@@ -355,23 +355,23 @@ public sealed class AdvancedControlsPage : UserControl
         {
             string backend = t.FanBackend.Length > 0 ? $" ({t.FanBackend})" : "";
             _fanStatus.Text = api == null
-                ? Loc.F("NVAPI 初始化失败：{0}", NvContext.Error ?? Loc.T("未知错误"))
-                : Loc.T("当前显卡 / 驱动不提供风扇控制接口（FanCoolers），无法应用手动转速或风扇曲线。");
+                ? Loc.F("NVAPI initialization failed: {0}", NvContext.Error ?? Loc.T("Unknown error"))
+                : Loc.T("This GPU / driver does not expose the FanCoolers control interface; manual speed and fan curve are unavailable.");
             _fanStatus.Foreground = Palette.TextSecondary;
         }
         else if (_curveRunning)
         {
-            _fanStatus.Text = Loc.T("风扇曲线运行中：按当前温度每 2 秒更新一次转速；点击“停止风扇曲线”或退出程序恢复自动控制。");
+            _fanStatus.Text = Loc.T("Fan curve active: updates the fan level from current temperature every 2 seconds; click Stop fan curve or exit to restore automatic control.");
             _fanStatus.Foreground = Palette.AccentBright;
         }
         else if (NvContext.FanManualActive)
         {
-            _fanStatus.Text = Loc.F("本程序已接管风扇：手动 {0}%。正常退出 NV Panel 或点击“恢复自动控制”会恢复驱动默认策略。", NvContext.FanManualLevel);
+            _fanStatus.Text = Loc.F("NV Panel is controlling the fans manually at {0}%. Exiting normally or clicking Restore Automatic returns to the driver default.", NvContext.FanManualLevel);
             _fanStatus.Foreground = Palette.AccentBright;
         }
         else
         {
-            _fanStatus.Text = Loc.T("当前为自动控制。可应用手动转速或启用温度曲线；退出程序时会自动恢复。");
+            _fanStatus.Text = Loc.T("Automatic control is active. Apply a manual speed or enable the temperature curve; automatic control returns on exit.");
             _fanStatus.Foreground = Palette.TextSecondary;
         }
 
@@ -395,24 +395,24 @@ public sealed class AdvancedControlsPage : UserControl
         _applyFanBtn.IsEnabled = canControl && !_curveRunning && !_busy;
         _autoFanBtn.IsEnabled = canControl && !_busy && (t.FanIsManual || NvContext.FanManualActive || _curveRunning);
         _curveToggleBtn.IsEnabled = canControl && !_busy && !_curveBusy;
-        _curveToggleBtn.Content = BuildButtonContent(_curveRunning ? "停止风扇曲线" : "启用风扇曲线", _curveRunning ? "\uE71A" : "\uE9D9", _curveRunning ? Palette.AccentBright : Palette.TextPrimary);
+        _curveToggleBtn.Content = BuildButtonContent(_curveRunning ? "Stop fan curve" : "Enable fan curve", _curveRunning ? "\uE71A" : "\uE9D9", _curveRunning ? Palette.AccentBright : Palette.TextPrimary);
         foreach (var s in _curveSliders) s.IsEnabled = canControl && !_curveBusy;
         if (_curveRunning) UpdateCurveStatusPreview();
         else _curveStatus.Text = "";
 
         // read-only clocks
         _clocksCapability.Text = t.HasClocks
-            ? Loc.T("当前显卡 / 驱动支持读取频率；偏移写入将在第二阶段按能力检测开放。")
-            : Loc.T("当前显卡 / 驱动未提供频率信息。");
+            ? Loc.T("The current GPU / driver supports reading clocks; offset writes will be enabled in Phase 2 behind capability checks.")
+            : Loc.T("The current GPU / driver does not provide clock information.");
         _clocksCapability.Foreground = t.HasClocks ? Palette.TextSecondary : Palette.TextTertiary;
         _coreClock.Text = t.HasClocks ? $"{t.CoreClockMHz} MHz" : "—";
         _memClock.Text = t.HasClocks ? $"{t.MemoryClockMHz} MHz" : "—";
         _procClock.Text = t.HasClocks && t.ProcessorClockMHz > 0 ? $"{t.ProcessorClockMHz} MHz" : "—";
-        _videoClock.Text = t.HasVideoClock && t.VideoClockMHz > 0 ? $"{t.VideoClockMHz} MHz" : Loc.T("驱动未报告");
+        _videoClock.Text = t.HasVideoClock && t.VideoClockMHz > 0 ? $"{t.VideoClockMHz} MHz" : Loc.T("Not reported by driver");
 
         // read-only power capability
         _powerValue.Text = "—";
-        _powerCapability.Text = Loc.T("第一阶段尚未接入功耗读取/写入；第二阶段将在支持的显卡上实测（如 RTX 5060）。");
+        _powerCapability.Text = Loc.T("Power policy read/write is not implemented in Phase 1; Phase 2 will add and test it on supported GPUs (e.g. RTX 5060).");
     }
 
     private static StackPanel BuildButtonContent(string text, string glyph, SolidColorBrush fg)
@@ -445,7 +445,7 @@ public sealed class AdvancedControlsPage : UserControl
     {
         int temp = NvContext.Telemetry.TemperatureC;
         int target = CurveTarget(temp);
-        _curveStatus.Text = Loc.F("当前 {0}°C → 目标 {1}%", temp, target);
+        _curveStatus.Text = Loc.F("Now {0}°C → target {1}%", temp, target);
     }
 
     private async void ApplyManualFan_Click(object sender, RoutedEventArgs e)
@@ -465,10 +465,10 @@ public sealed class AdvancedControlsPage : UserControl
         if (result.ok)
         {
             NvContext.SetFanManualState(true, level);
-            ShowInfo(Loc.F("已应用手动风扇转速：{0}%（仅在本次运行期间生效）", level), InfoBarSeverity.Success);
+            ShowInfo(Loc.F("Manual fan speed applied: {0}% (this session only)", level), InfoBarSeverity.Success);
             NvContext.Refresh();
         }
-        else ShowInfo(Loc.F("设置失败：{0}", result.msg), InfoBarSeverity.Error);
+        else ShowInfo(Loc.F("Failed: {0}", result.msg), InfoBarSeverity.Error);
         UpdateUi();
     }
 
@@ -499,7 +499,7 @@ public sealed class AdvancedControlsPage : UserControl
             ShowInfo(result.msg, InfoBarSeverity.Success);
             NvContext.Refresh();
         }
-        else ShowInfo(Loc.F("设置失败：{0}", result.msg), InfoBarSeverity.Error);
+        else ShowInfo(Loc.F("Failed: {0}", result.msg), InfoBarSeverity.Error);
         UpdateUi();
     }
 
@@ -508,7 +508,7 @@ public sealed class AdvancedControlsPage : UserControl
         if (_curveRunning)
         {
             await RestoreAutoInternalAsync();
-            ShowInfo(Loc.T("风扇曲线已停止，已恢复自动控制。"), InfoBarSeverity.Success);
+            ShowInfo(Loc.T("Fan curve stopped; automatic control restored."), InfoBarSeverity.Success);
             return;
         }
         var api = NvContext.Api;
@@ -522,7 +522,7 @@ public sealed class AdvancedControlsPage : UserControl
             return;
         }
         _curveTimer.Start();
-        ShowInfo(Loc.T("风扇曲线已启用；退出程序或达到 85°C 会恢复自动控制。"), InfoBarSeverity.Success);
+        ShowInfo(Loc.T("Fan curve enabled; exiting or reaching 85°C restores automatic control."), InfoBarSeverity.Success);
         UpdateUi();
     }
 
@@ -533,13 +533,13 @@ public sealed class AdvancedControlsPage : UserControl
         var t = NvContext.Telemetry;
         if (!t.HasTemperature)
         {
-            ShowInfo(Loc.T("无法读取 GPU 温度，风扇曲线已停止并恢复自动控制。"), InfoBarSeverity.Warning);
+            ShowInfo(Loc.T("GPU temperature is unavailable; fan curve stopped and automatic control restored."), InfoBarSeverity.Warning);
             await RestoreAutoInternalAsync();
             return false;
         }
         if (t.TemperatureC >= NvContext.FanWatchdogTemperatureC)
         {
-            ShowInfo(Loc.F("GPU 温度达到 {0}°C，风扇曲线已停止并恢复自动控制。", t.TemperatureC), InfoBarSeverity.Warning);
+            ShowInfo(Loc.F("GPU temperature reached {0}°C; fan curve stopped and automatic control restored.", t.TemperatureC), InfoBarSeverity.Warning);
             await RestoreAutoInternalAsync();
             return false;
         }
@@ -556,14 +556,14 @@ public sealed class AdvancedControlsPage : UserControl
             });
             if (!result.ok)
             {
-                ShowInfo(Loc.F("风扇曲线设置失败：{0}", result.msg), InfoBarSeverity.Error);
+                ShowInfo(Loc.F("Fan curve failed: {0}", result.msg), InfoBarSeverity.Error);
                 _curveTimer.Stop();
                 _curveRunning = false;
                 UpdateUi();
                 return false;
             }
             NvContext.SetFanManualState(true, target);
-            _curveStatus.Text = Loc.F("当前 {0}°C → 目标 {1}%", t.TemperatureC, target);
+            _curveStatus.Text = Loc.F("Now {0}°C → target {1}%", t.TemperatureC, target);
             return true;
         }
         finally

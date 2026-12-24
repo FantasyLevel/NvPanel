@@ -25,15 +25,15 @@ public sealed class DisplayPage : UserControl
     private readonly TextBlock _modeSub = Ui.T("", 13, Palette.TextSecondary);
 
     private readonly TextBlock _dvcValue = Ui.T("50%", 38, Palette.TextPrimary, FontWeights.SemiBold, false);
-    private readonly TextBlock _dvcDesc = Ui.T("自然", 13, Palette.TextSecondary);
+    private readonly TextBlock _dvcDesc = Ui.T("Natural", 13, Palette.TextSecondary);
     private readonly Slider _dvcSlider = new() { Minimum = 0, Maximum = 100, StepFrequency = 1, IsThumbToolTipEnabled = false };
     private readonly TextBlock _dvcStatus = Ui.T("", 12, Palette.TextTertiary);
     private readonly Button _dvcReset;
-    private readonly TextBlock _dvcResetText = Ui.T("恢复默认 50%", 13.5, Palette.TextPrimary, FontWeights.SemiBold, false);
-    private readonly TextBlock _dvcDefaultText = Ui.T("默认 50%", 11.5, Palette.TextSecondary, FontWeights.SemiBold, false);
-    private readonly TextBlock _dvcScaleMin = Ui.T("0 · 柔和", 11, Palette.TextTertiary, null, false);
-    private readonly TextBlock _dvcScaleMid = Ui.T("50 · 自然", 11, Palette.TextTertiary, null, false);
-    private readonly TextBlock _dvcScaleMax = Ui.T("100 · 鲜艳", 11, Palette.TextTertiary, null, false);
+    private readonly TextBlock _dvcResetText = Ui.T("Reset to 50%", 13.5, Palette.TextPrimary, FontWeights.SemiBold, false);
+    private readonly TextBlock _dvcDefaultText = Ui.T("Default 50%", 11.5, Palette.TextSecondary, FontWeights.SemiBold, false);
+    private readonly TextBlock _dvcScaleMin = Ui.T("0 · Soft", 11, Palette.TextTertiary, null, false);
+    private readonly TextBlock _dvcScaleMid = Ui.T("50 · Natural", 11, Palette.TextTertiary, null, false);
+    private readonly TextBlock _dvcScaleMax = Ui.T("100 · Vivid", 11, Palette.TextTertiary, null, false);
     private int _dvcMin;
     private int _dvcMax = 100;
     private int _dvcDefault = 50;
@@ -59,15 +59,15 @@ public sealed class DisplayPage : UserControl
         scroll.Content = page;
 
         var headerBadge = Ui.Badge("Win32 + NVAPI", Palette.Blue);
-        page.Children.Add(Ui.PageHeader("显示", "调整分辨率、刷新率与 NVIDIA 数字振动", headerBadge));
+        page.Children.Add(Ui.PageHeader("Display", "Resolution, refresh rate and NVIDIA Digital Vibrance", headerBadge));
 
         var columns = new Grid { ColumnSpacing = 14 };
         columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.08, GridUnitType.Star) });
         columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         // ---- display mode card ----
-        _applyBtn = Ui.PrimaryButton("应用更改", "\uE73E");
-        _revertBtn = Ui.GhostButton("还原上次", "\uE7A7");
+        _applyBtn = Ui.PrimaryButton("Apply changes", "\uE73E");
+        _revertBtn = Ui.GhostButton("Revert", "\uE7A7");
         _revertBtn.IsEnabled = false;
         _applyBtn.Click += ApplyButton_Click;
         _revertBtn.Click += RevertButton_Click;
@@ -76,8 +76,8 @@ public sealed class DisplayPage : UserControl
         var modeHead = Ui.H(10);
         modeHead.Children.Add(Ui.DisplayIconTile(Palette.Blue, 34, 34, 20));
         var modeHeadText = Ui.V(1);
-        modeHeadText.Children.Add(Ui.T("显示模式", 15, Palette.TextPrimary, FontWeights.SemiBold, false));
-        modeHeadText.Children.Add(Ui.T("当前分辨率与刷新率", 11.5, Palette.TextTertiary, false));
+        modeHeadText.Children.Add(Ui.T("Display Mode", 15, Palette.TextPrimary, FontWeights.SemiBold, false));
+        modeHeadText.Children.Add(Ui.T("Current resolution and refresh rate", 11.5, Palette.TextTertiary, false));
         modeHead.Children.Add(modeHeadText);
         modeStack.Children.Add(modeHead);
 
@@ -88,18 +88,18 @@ public sealed class DisplayPage : UserControl
         modeStack.Children.Add(current);
         modeStack.Children.Add(Ui.Divider(14, 14));
 
-        modeStack.Children.Add(Ui.T("分辨率", 12.5, Palette.TextSecondary, FontWeights.SemiBold, false));
+        modeStack.Children.Add(Ui.T("Resolution", 12.5, Palette.TextSecondary, FontWeights.SemiBold, false));
         _resolutionCombo.Margin = new Thickness(0, 6, 0, 0);
         _resolutionCombo.SelectionChanged += ResolutionCombo_SelectionChanged;
         modeStack.Children.Add(_resolutionCombo);
 
-        var refLabel = Ui.T("刷新率", 12.5, Palette.TextSecondary, FontWeights.SemiBold, false);
+        var refLabel = Ui.T("Refresh rate", 12.5, Palette.TextSecondary, FontWeights.SemiBold, false);
         refLabel.Margin = new Thickness(0, 12, 0, 0);
         modeStack.Children.Add(refLabel);
         _refreshCombo.Margin = new Thickness(0, 6, 0, 0);
         modeStack.Children.Add(_refreshCombo);
 
-        var note = Ui.T("更改分辨率后显示输出会立即切换；如果画面异常，可点击“还原上次”恢复。", 11.5, Palette.TextTertiary);
+        var note = Ui.T("The display switches immediately. If anything looks wrong, click Revert.", 11.5, Palette.TextTertiary);
         note.Margin = new Thickness(0, 12, 0, 0);
         modeStack.Children.Add(note);
 
@@ -131,15 +131,15 @@ public sealed class DisplayPage : UserControl
         var dvcHead = Ui.H(10);
         dvcHead.Children.Add(Ui.IconTile("DVC", Palette.Purple, 34, 34, 9.5));
         var dvcHeadText = Ui.V(1);
-        dvcHeadText.Children.Add(Ui.T("NVIDIA 数字振动", 15, Palette.TextPrimary, FontWeights.SemiBold, false));
-        dvcHeadText.Children.Add(Ui.T("增强色彩饱和度，让画面更鲜艳", 11.5, Palette.TextTertiary, false));
+        dvcHeadText.Children.Add(Ui.T("NVIDIA Digital Vibrance", 15, Palette.TextPrimary, FontWeights.SemiBold, false));
+        dvcHeadText.Children.Add(Ui.T("Boost color saturation for a more vivid picture", 11.5, Palette.TextTertiary, false));
         dvcHead.Children.Add(dvcHeadText);
         dvcStack.Children.Add(dvcHead);
 
         var dvcValueRow = Ui.H(10);
         dvcValueRow.Margin = new Thickness(0, 16, 0, 0);
         dvcValueRow.Children.Add(_dvcValue);
-        var defaultBadge = Ui.Badge("默认 50%", Palette.TextSecondary);
+        var defaultBadge = Ui.Badge("Default 50%", Palette.TextSecondary);
         defaultBadge.Child = _dvcDefaultText;
         defaultBadge.Margin = new Thickness(0, 8, 0, 0);
         dvcValueRow.Children.Add(defaultBadge);
@@ -180,7 +180,7 @@ public sealed class DisplayPage : UserControl
         };
         dvcStack.Children.Add(preview);
 
-        var dvcNote = Ui.T("数字振动由 NVIDIA 驱动直接处理，会立即作用于当前显示器，并在切换分辨率后自动重新应用。", 11.5, Palette.TextTertiary);
+        var dvcNote = Ui.T("Digital Vibrance is applied by the NVIDIA driver to the current display and re-applied after switching resolution.", 11.5, Palette.TextTertiary);
         dvcNote.Margin = new Thickness(0, 12, 0, 0);
         dvcStack.Children.Add(dvcNote);
 
@@ -196,17 +196,17 @@ public sealed class DisplayPage : UserControl
 
         // ---- display info card ----
         var infoStack = Ui.V(0);
-        var infoTitle = Ui.T("显示信息", 15, Palette.TextPrimary, FontWeights.SemiBold, false);
+        var infoTitle = Ui.T("Display Information", 15, Palette.TextPrimary, FontWeights.SemiBold, false);
         infoStack.Children.Add(infoTitle);
         var infoGrid = new Grid { ColumnSpacing = 28, RowSpacing = 10, Margin = new Thickness(0, 14, 0, 0) };
         infoGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         infoGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        AddInfoRow(infoGrid, 0, 0, "显示适配器", _infoAdapter);
-        AddInfoRow(infoGrid, 0, 1, "显示器", _infoMonitor);
-        AddInfoRow(infoGrid, 1, 0, "设备名称", _infoDevice);
-        AddInfoRow(infoGrid, 1, 1, "NVIDIA 驱动", _infoDriver);
-        AddInfoRow(infoGrid, 2, 0, "可用显示模式", _infoModes);
-        AddInfoRow(infoGrid, 2, 1, "当前色深", _infoColor);
+        AddInfoRow(infoGrid, 0, 0, "Display adapter", _infoAdapter);
+        AddInfoRow(infoGrid, 0, 1, "Display device", _infoMonitor);
+        AddInfoRow(infoGrid, 1, 0, "Device name", _infoDevice);
+        AddInfoRow(infoGrid, 1, 1, "NVIDIA driver", _infoDriver);
+        AddInfoRow(infoGrid, 2, 0, "Available modes", _infoModes);
+        AddInfoRow(infoGrid, 2, 1, "Color depth", _infoColor);
         infoStack.Children.Add(infoGrid);
         page.Children.Add(Ui.Card(infoStack, new Thickness(20, 18, 20, 18)));
 
@@ -239,13 +239,13 @@ public sealed class DisplayPage : UserControl
         }
         catch (Exception ex)
         {
-            ShowInfo(Loc.F("无法读取显示信息：{0}", ex.Message), InfoBarSeverity.Error);
+            ShowInfo(Loc.F("Failed to read display information: {0}", ex.Message), InfoBarSeverity.Error);
             return;
         }
 
         var st = _state;
         _modeText.Text = $"{st.Width} × {st.Height}";
-        _modeSub.Text = Loc.F("{0} Hz  ·  {1} 位色  ·  {2}", st.RefreshRate, st.BitsPerPixel, st.DeviceName.Replace(@"\\.\", ""));
+        _modeSub.Text = Loc.F("{0} Hz  ·  {1}-bit color  ·  {2}", st.RefreshRate, st.BitsPerPixel, st.DeviceName.Replace(@"\\.\", ""));
 
         _loadingCombos = true;
         _resolutionCombo.Items.Clear();
@@ -265,8 +265,8 @@ public sealed class DisplayPage : UserControl
         _infoMonitor.Text = st.MonitorName;
         _infoDevice.Text = st.DeviceName;
         _infoDriver.Text = "NVIDIA " + (NvContext.Api?.Info.DriverVersion ?? "—");
-        _infoModes.Text = Loc.F("{0} 个", st.Modes.Count);
-        _infoColor.Text = Loc.F("{0} 位 (True Color)", st.BitsPerPixel);
+        _infoModes.Text = Loc.F("{0}", st.Modes.Count);
+        _infoColor.Text = Loc.F("{0}-bit (True Color)", st.BitsPerPixel);
         _revertBtn.IsEnabled = _lastMode != null;
     }
 
@@ -306,7 +306,7 @@ public sealed class DisplayPage : UserControl
         var previous = _state != null ? new DisplayMode(_state.Width, _state.Height, _state.RefreshRate) : null;
         if (previous != null && previous.Width == res.Item1 && previous.Height == res.Item2 && previous.RefreshRate == hz)
         {
-            ShowInfo(Loc.T("当前已经是这个显示模式"), InfoBarSeverity.Informational);
+            ShowInfo(Loc.T("This display mode is already active"), InfoBarSeverity.Informational);
             return;
         }
 
@@ -338,7 +338,7 @@ public sealed class DisplayPage : UserControl
         if (result.Success)
         {
             _lastMode = null;
-            ShowInfo(Loc.F("已还原为 {0} × {1} @ {2} Hz", target.Width, target.Height, target.RefreshRate), InfoBarSeverity.Success);
+            ShowInfo(Loc.F("Reverted to {0} × {1} @ {2} Hz", target.Width, target.Height, target.RefreshRate), InfoBarSeverity.Success);
             ReloadDisplay();
             SyncDvc();
         }
@@ -364,8 +364,8 @@ public sealed class DisplayPage : UserControl
             _dvcSlider.IsEnabled = false;
             _dvcReset.IsEnabled = false;
             _dvcStatus.Text = dvc == null
-                ? Loc.T("未找到 NVIDIA 显示输出，无法调整数字振动")
-                : Loc.T("当前显示输出不支持数字振动（常见于由核显驱动内屏的笔记本）");
+                ? Loc.T("No NVIDIA display output found; Digital Vibrance is unavailable")
+                : Loc.T("This display output does not support Digital Vibrance (common on laptops with an iGPU-driven internal display)");
             _dvcStatus.Foreground = Palette.Red;
             return;
         }
@@ -381,13 +381,13 @@ public sealed class DisplayPage : UserControl
         _dvcSlider.Maximum = _dvcMax;
         _dvcSlider.Value = Math.Clamp(dvc.DvcCurrent, _dvcMin, _dvcMax);
         _loadingDvc = false;
-        _dvcDefaultText.Text = Loc.F("默认 {0}%", _dvcDefault);
-        _dvcScaleMin.Text = Loc.F("{0} · 柔和", _dvcMin);
-        _dvcScaleMid.Text = Loc.F("{0} · 自然", (_dvcMin + _dvcMax) / 2);
-        _dvcScaleMax.Text = Loc.F("{0} · 鲜艳", _dvcMax);
-        _dvcResetText.Text = Loc.F("恢复默认 {0}%", _dvcDefault);
+        _dvcDefaultText.Text = Loc.F("Default {0}%", _dvcDefault);
+        _dvcScaleMin.Text = Loc.F("{0} · Soft", _dvcMin);
+        _dvcScaleMid.Text = Loc.F("{0} · Natural", (_dvcMin + _dvcMax) / 2);
+        _dvcScaleMax.Text = Loc.F("{0} · Vivid", _dvcMax);
+        _dvcResetText.Text = Loc.F("Reset to {0}%", _dvcDefault);
         UpdateDvcText((int)Math.Round(_dvcSlider.Value));
-        _dvcStatus.Text = Loc.F("已连接到 {0}", NvContext.Api?.PrimaryDisplay?.Name ?? "DISPLAY1");
+        _dvcStatus.Text = Loc.F("Connected to {0}", NvContext.Api?.PrimaryDisplay?.Name ?? "DISPLAY1");
         _dvcStatus.Foreground = Palette.TextTertiary;
     }
 
@@ -397,10 +397,10 @@ public sealed class DisplayPage : UserControl
         double pct = _dvcMax > _dvcMin ? (value - _dvcMin) * 100.0 / (_dvcMax - _dvcMin) : 50;
         _dvcDesc.Text = pct switch
         {
-            < 35 => Loc.T("柔和 — 降低色彩饱和度，画面更素净"),
-            < 60 => Loc.T("自然 — 接近显示器默认的色彩表现"),
-            < 82 => Loc.T("鲜艳 — 提升色彩饱和度，画面更生动"),
-            _ => Loc.T("非常鲜艳 — 饱和度大幅提升，适合游戏与影音"),
+            < 35 => Loc.T("Soft — lower saturation for a calmer image"),
+            < 60 => Loc.T("Natural — close to the display's default colors"),
+            < 82 => Loc.T("Vivid — higher saturation for a livelier image"),
+            _ => Loc.T("Very vivid — strongly boosted saturation for games and media"),
         };
         var color = pct > 82 ? Palette.Purple : pct < 35 ? Palette.Blue : Palette.AccentBright;
         _dvcValue.Foreground = color;
@@ -417,12 +417,12 @@ public sealed class DisplayPage : UserControl
         bool ok = api.SetDigitalVibrance(value, out int status);
         if (ok)
         {
-            _dvcStatus.Text = Loc.F("已应用：数字振动 {0}%", value);
+            _dvcStatus.Text = Loc.F("Applied: Digital Vibrance {0}%", value);
             _dvcStatus.Foreground = Palette.TextTertiary;
         }
         else
         {
-            _dvcStatus.Text = Loc.F("设置失败（NVAPI 状态 {0}）", status);
+            _dvcStatus.Text = Loc.F("Failed (NVAPI status {0})", status);
             _dvcStatus.Foreground = Palette.Red;
         }
     }

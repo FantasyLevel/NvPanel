@@ -42,11 +42,33 @@ public static class UpdateService
     {
         int cmp = candidate.Version.CompareTo(CurrentVersion);
         if (cmp != 0) return cmp > 0;
-        bool currentPre = CurrentVersionString.Contains('-');
-        if (currentPre && !candidate.Prerelease) return true; // stable final beats prerelease of the same core version
-        if (currentPre && candidate.Prerelease)
-            return !string.Equals(candidate.VersionString, CurrentVersionString, StringComparison.OrdinalIgnoreCase);
-        return false;
+        // Same numeric core: compare suffixes. "1.9.3-pre" < "1.9.3" < "1.9.3a" < "1.9.3b".
+        int curRank = SuffixRank(CurrentVersionString);
+        int candRank = SuffixRank(candidate.VersionString);
+        if (curRank != candRank) return candRank > curRank;
+        if (curRank == 1) return false; // both are the same stable numeric version
+        string[] currentParts = CurrentVersionString.Split('-', 2);
+        string[] candidateParts = candidate.VersionString.Split('-', 2);
+        if (curRank == 0)
+        {
+            return string.Compare(candidateParts.ElementAtOrDefault(1) ?? "", currentParts.ElementAtOrDefault(1) ?? "", StringComparison.OrdinalIgnoreCase) > 0;
+        }
+        // Letter patch: compare the part after the numeric core ("1.9.3a" -> "a").
+        return string.Compare(Suffix(candidate.VersionString), Suffix(CurrentVersionString), StringComparison.OrdinalIgnoreCase) > 0;
+    }
+
+    private static int SuffixRank(string version)
+    {
+        string suffix = Suffix(version);
+        if (suffix.Length == 0) return 1;      // stable release
+        if (suffix.StartsWith('-')) return 0;  // pre-release (hybrid-beta)
+        return 2;                              // letter/digit patch, e.g. 1.9.3a
+    }
+
+    private static string Suffix(string version)
+    {
+        var m = Regex.Match(version.Trim(), @"^\d+\.\d+\.\d+(.*)$");
+        return m.Success ? m.Groups[1].Value : "";
     }
 
     private static HttpClient CreateClient(TimeSpan timeout, bool acceptJson)
@@ -74,8 +96,9 @@ public static class UpdateService
         if (m.Success)
         {
             core = new Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value));
-            // A '-' suffix or a trailing letter suffix (e.g. 1.9.3a) counts as a pre-release-style build.
-            prerelease = versionString.Length > m.Length;
+            // Only hyphen suffixes (e.g. 1.9.4-beta) are preview builds. A trailing letter such as
+            // 1.9.3a is a post-release patch and stays on the stable channel.
+            prerelease = versionString.Length > m.Length && versionString[m.Length] == '-';
             return true;
         }
         core = new Version(0, 0, 0);
@@ -269,7 +292,7 @@ public static class UpdateService
     public static async Task<string> DownloadToCacheAsync(UpdateInfo info, IProgress<double>? progress, CancellationToken ct = default)
     {
         if (string.IsNullOrEmpty(info.PortableAssetUrl))
-            throw new InvalidOperationException(Loc.T("此版本没有便携包，已打开 Release 页面。"));
+            throw new InvalidOperationException(Loc.T("This release has no portable package; opening the release page."));
         Directory.CreateDirectory(CacheDir);
         string zip = GetCacheZipPath(info);
         if (IsCacheValid(info))
@@ -285,9 +308,9 @@ public static class UpdateService
             // Compare against the SHA256SUMS.txt published with the GitHub Release (not just our own hash).
             string? published = await FetchPublishedSha256Async(info.TagName, Path.GetFileName(zip), ct);
             if (published == null)
-                throw new InvalidOperationException(Loc.T("无法获取发布页的 SHA256SUMS.txt，已取消更新。"));
+                throw new InvalidOperationException(Loc.T("Could not fetch SHA256SUMS.txt from the release page; update cancelled."));
             if (!string.Equals(published, sha, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException(Loc.F("更新包 SHA256 与发布页不一致（期望 {0}，实际 {1}）", published, sha));
+                throw new InvalidOperationException(Loc.F("Update package SHA256 does not match the published checksum (expected {0}, got {1})", published, sha));
             if (File.Exists(zip)) File.Delete(zip);
             File.Move(part, zip);
             File.WriteAllText(GetShaPath(zip), sha);
@@ -326,7 +349,7 @@ public static class UpdateService
     /// <summary>Starts a hidden PowerShell helper that waits for this process to exit, extracts the zip over the app folder and relaunches it.</summary>
     public static void StartApplyScript(string zipPath)
     {
-        string exe = Environment.ProcessPath ?? throw new InvalidOperationException(Loc.T("无法确定当前程序路径。"));
+        string exe = Environment.ProcessPath ?? throw new InvalidOperationException(Loc.T("Unable to determine the current executable path."));
         string targetDir = Path.GetDirectoryName(exe) ?? AppContext.BaseDirectory;
         string workDir = UpdatesDir;
         Directory.CreateDirectory(workDir);
@@ -406,7 +429,7 @@ Remove-Item -LiteralPath ($zip + '.sha256') -Force -ErrorAction SilentlyContinue
     /// <summary>Restores the saved previous app version over the current app folder and relaunches it; settings stay untouched.</summary>
     public static void StartRollbackScript(string backupDir)
     {
-        string exe = Environment.ProcessPath ?? throw new InvalidOperationException(Loc.T("无法确定当前程序路径。"));
+        string exe = Environment.ProcessPath ?? throw new InvalidOperationException(Loc.T("Unable to determine the current executable path."));
         string targetDir = Path.GetDirectoryName(exe) ?? AppContext.BaseDirectory;
         string workDir = UpdatesDir;
         Directory.CreateDirectory(workDir);
@@ -431,10 +454,10 @@ Start-Process -FilePath $exe -WorkingDirectory $target
     public static async Task<(string Version, string ZipPath, string Sha256, bool SameAsCurrent)> PrepareOfflinePackageAsync(string sourceZip)
     {
         if (!File.Exists(sourceZip))
-            throw new FileNotFoundException(Loc.T("找不到所选文件。"), sourceZip);
+            throw new FileNotFoundException(Loc.T("The selected file was not found."), sourceZip);
         string? version = await Task.Run(() => InspectZipVersion(sourceZip));
         if (version == null)
-            throw new InvalidDataException(Loc.T("所选文件不是有效的 NV Panel 便携包（缺少 NvPanel.exe）。"));
+            throw new InvalidDataException(Loc.T("The selected file is not a valid NV Panel portable package (missing NvPanel.exe)."));
         Directory.CreateDirectory(UpdatesDir);
         string dest = Path.Combine(UpdatesDir, $"offline-{Guid.NewGuid():N}.zip");
         File.Copy(sourceZip, dest, true);

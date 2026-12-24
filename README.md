@@ -67,9 +67,13 @@ dotnet build .\NvPanel.csproj -c Debug -r win-x64
 powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -DotNet dotnet
 ```
 
+Releases are built by GitHub Actions from a clean `v*` tag (`.github/workflows/release.yml`): the workflow verifies that the tag matches the project version, builds the packages, checks the embedded version/commit, and publishes the zips with `SHA256SUMS.txt`.
+
+Source strings are English; Simplified Chinese translations live in `Loc.cs` (the optional dictionary). English is also the default and fallback language.
+
 Logs: `%LOCALAPPDATA%\NVPanel\logs\nvpanel.log`  
 Settings: `%LOCALAPPDATA%\NVPanel\settings.json`  
-App version is defined in `NvPanel.csproj` (`Version` / `AssemblyVersion` / `FileVersion`).
+App version is defined in `NvPanel.csproj` (`Version` / `InformationalVersion` / `AssemblyVersion` / `FileVersion`).
 
 ## Project layout
 

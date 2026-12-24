@@ -10,9 +10,9 @@ namespace NvPanel.Views;
 
 public sealed class AboutPage : UserControl
 {
-    private readonly TextBlock _heroName = Ui.T("NVIDIA 显卡", 26, Palette.TextPrimary, FontWeights.SemiBold);
+    private readonly TextBlock _heroName = Ui.T("NVIDIA GPU", 26, Palette.TextPrimary, FontWeights.SemiBold);
     private readonly TextBlock _heroSub = Ui.T("", 13, Palette.TextSecondary);
-    private readonly TextBlock _chipDriver = Ui.T("驱动 —", 11.5, Palette.TextPrimary, FontWeights.SemiBold, false);
+    private readonly TextBlock _chipDriver = Ui.T("Driver —", 11.5, Palette.TextPrimary, FontWeights.SemiBold, false);
     private readonly TextBlock _chipVbios = Ui.T("VBIOS —", 11.5, Palette.TextPrimary, FontWeights.SemiBold, false);
     private readonly TextBlock _chipPci = Ui.T("PCI —", 11.5, Palette.TextPrimary, FontWeights.SemiBold, false);
 
@@ -20,8 +20,8 @@ public sealed class AboutPage : UserControl
     private readonly StackPanel _capabilities = Ui.V(0);
     private readonly TextBlock _copyStatus = Ui.T("", 11.5, Palette.TextTertiary);
     private string _diagnostics = "";
-    private readonly Border _headerBadge = Ui.Badge("驱动 —", Palette.AccentBright);
-    private readonly TextBlock _headerBadgeText = Ui.T("驱动 —", 11.5, Palette.AccentBright, FontWeights.SemiBold, false);
+    private readonly Border _headerBadge = Ui.Badge("Driver —", Palette.AccentBright);
+    private readonly TextBlock _headerBadgeText = Ui.T("Driver —", 11.5, Palette.AccentBright, FontWeights.SemiBold, false);
 
     public AboutPage()
     {
@@ -36,7 +36,7 @@ public sealed class AboutPage : UserControl
         var page = Ui.V(14);
         scroll.Content = page;
 
-        page.Children.Add(Ui.PageHeader("驱动程序", "显卡硬件、驱动版本与 NVAPI 能力检测", _headerBadge));
+        page.Children.Add(Ui.PageHeader("Driver", "Hardware, driver version and NVAPI capability check", _headerBadge));
 
         // Hero
         var heroGrid = new Grid();
@@ -45,7 +45,7 @@ public sealed class AboutPage : UserControl
         var left = Ui.V(8);
         var badgeRow = Ui.H(8);
         badgeRow.Children.Add(Ui.Badge("NVIDIA", Palette.AccentBright));
-        badgeRow.Children.Add(Ui.Badge("NVAPI 已连接", Palette.Blue));
+        badgeRow.Children.Add(Ui.Badge("NVAPI connected", Palette.Blue));
         left.Children.Add(badgeRow);
         left.Children.Add(_heroName);
         left.Children.Add(_heroSub);
@@ -72,11 +72,11 @@ public sealed class AboutPage : UserControl
         var hwStack = Ui.V(0);
         var hwHead = Ui.H(10);
         hwHead.Children.Add(Ui.IconTile("HW", Palette.Blue, 32, 32, 10));
-        hwHead.Children.Add(Ui.T("硬件与驱动", 15, Palette.TextPrimary, FontWeights.SemiBold, false));
+        hwHead.Children.Add(Ui.T("Hardware & Driver", 15, Palette.TextPrimary, FontWeights.SemiBold, false));
         hwStack.Children.Add(hwHead);
         hwStack.Children.Add(Ui.Divider(10, 6));
         string[] keys = { "gpu", "driver", "branch", "vbios", "pci", "subsystem", "vram", "shared" };
-        string[] labels = { "显卡", "驱动版本", "驱动分支", "VBIOS 版本", "PCI 设备 ID", "子系统 ID", "独立显存", "共享系统内存" };
+        string[] labels = { "GPU", "Driver version", "Driver branch", "VBIOS version", "PCI device ID", "Subsystem ID", "Dedicated VRAM", "Shared system memory" };
         for (int i = 0; i < keys.Length; i++)
         {
             var val = Ui.T("—", 12.5, Palette.TextPrimary, FontWeights.SemiBold);
@@ -96,7 +96,7 @@ public sealed class AboutPage : UserControl
         var capStack = Ui.V(0);
         var capHead = Ui.H(10);
         capHead.Children.Add(Ui.IconTile("API", Palette.AccentBright, 32, 32, 10));
-        capHead.Children.Add(Ui.T("NVAPI 能力检测", 15, Palette.TextPrimary, FontWeights.SemiBold, false));
+        capHead.Children.Add(Ui.T("NVAPI Capabilities", 15, Palette.TextPrimary, FontWeights.SemiBold, false));
         capStack.Children.Add(capHead);
         capStack.Children.Add(Ui.Divider(10, 6));
         capStack.Children.Add(_capabilities);
@@ -107,14 +107,14 @@ public sealed class AboutPage : UserControl
 
         // Tools card
         var tools = Ui.V(0);
-        tools.Children.Add(Ui.T("工具与说明", 15, Palette.TextPrimary, FontWeights.SemiBold, false));
+        tools.Children.Add(Ui.T("Tools & Notes", 15, Palette.TextPrimary, FontWeights.SemiBold, false));
         var btnRow = Ui.H(10);
         btnRow.Margin = new Thickness(0, 12, 0, 0);
-        var legacyBtn = Ui.PrimaryButton("打开经典控制面板", "\uE8A7");
+        var legacyBtn = Ui.PrimaryButton("Open Classic Control Panel", "\uE8A7");
         legacyBtn.Click += (_, _) => LegacyTools.OpenLegacyControlPanel();
-        var winBtn = Ui.GhostButton("Windows 显示设置", "\uE7F4");
+        var winBtn = Ui.GhostButton("Windows display settings", "\uE7F4");
         winBtn.Click += (_, _) => LegacyTools.OpenWindowsDisplaySettings();
-        var copyBtn = Ui.GhostButton("复制诊断信息", "\uE8C8");
+        var copyBtn = Ui.GhostButton("Copy diagnostics", "\uE8C8");
         copyBtn.Click += (_, _) => CopyDiagnostics();
         btnRow.Children.Add(legacyBtn);
         btnRow.Children.Add(winBtn);
@@ -122,7 +122,7 @@ public sealed class AboutPage : UserControl
         tools.Children.Add(btnRow);
         _copyStatus.Margin = new Thickness(2, 8, 0, 0);
         tools.Children.Add(_copyStatus);
-        var note = Ui.T(Loc.F("NV Panel {0} · 第三方界面，通过 NVIDIA 显卡驱动自带的 NVAPI 读取和修改设置，与 NVIDIA 官方无关。所有 3D 设置都写入驱动原有的配置数据库，卸载本程序不会影响已保存的设置。", AppVersion.Display), 11.5, Palette.TextTertiary);
+        var note = Ui.T(Loc.F("NV Panel {0} · Independent third-party UI. Reads and writes settings through NVAPI provided by the installed NVIDIA driver; not affiliated with NVIDIA. All 3D settings are stored in the driver's own profile database and remain after uninstalling this app.", AppVersion.Display), 11.5, Palette.TextTertiary);
         note.Margin = new Thickness(0, 10, 0, 0);
         tools.Children.Add(note);
         page.Children.Add(Ui.Card(tools, new Thickness(20, 16, 20, 18)));
@@ -150,12 +150,12 @@ public sealed class AboutPage : UserControl
         var t = NvContext.Telemetry;
 
         _headerBadge.Child = _headerBadgeText;
-        _headerBadgeText.Text = Loc.F("驱动 {0}", api?.Info.DriverVersion ?? "—");
+        _headerBadgeText.Text = Loc.F("Driver {0}", api?.Info.DriverVersion ?? "—");
 
         if (api == null)
         {
-            _heroName.Text = Loc.T("未检测到 NVIDIA 显卡");
-            _heroSub.Text = NvContext.Error ?? Loc.T("NVAPI 初始化失败");
+            _heroName.Text = Loc.T("No NVIDIA GPU detected");
+            _heroSub.Text = NvContext.Error ?? Loc.T("NVAPI initialization failed");
             foreach (var tb in _info.Values) tb.Text = "—";
             BuildCapabilities(null, t);
             return;
@@ -163,26 +163,26 @@ public sealed class AboutPage : UserControl
 
         var info = api.Info;
         _heroName.Text = info.DisplayName;
-        _heroSub.Text = Loc.F("驱动 {0}  ·  分支 {1}", info.DriverVersion, info.DriverBranch) + (t.HasMemory ? Loc.F("  ·  {0} MB 显存", t.MemoryTotalMB) : "");
-        _chipDriver.Text = Loc.F("驱动 {0}", info.DriverVersion);
+        _heroSub.Text = Loc.F("Driver {0}  ·  branch {1}", info.DriverVersion, info.DriverBranch) + (t.HasMemory ? Loc.F("  ·  {0} MB VRAM", t.MemoryTotalMB) : "");
+        _chipDriver.Text = Loc.F("Driver {0}", info.DriverVersion);
         _chipVbios.Text = Loc.F("VBIOS {0}", info.VbiosVersion);
         _chipPci.Text = $"PCI {info.DeviceId & 0xFFFF:X4}:{info.DeviceId >> 16:X4}";
 
         string vendor = $"{info.DeviceId & 0xFFFF:X4}";
         string device = $"{info.DeviceId >> 16:X4}";
         _info["gpu"].Text = info.DisplayName;
-        _info["driver"].Text = Loc.F("{0}  (内部版本 {1})", info.DriverVersion, info.DriverVersionNumber);
+        _info["driver"].Text = Loc.F("{0}  (internal build {1})", info.DriverVersion, info.DriverVersionNumber);
         _info["branch"].Text = string.IsNullOrEmpty(info.DriverBranch) ? "—" : info.DriverBranch;
         _info["vbios"].Text = info.VbiosVersion;
-        _info["pci"].Text = Loc.F("{0}  (厂商 {1} · 设备 {2})", $"{vendor}:{device}", vendor, device);
-        _info["subsystem"].Text = Loc.F("0x{0:X8}  ·  修订 0x{1:X}", info.SubsystemId, info.RevisionId);
+        _info["pci"].Text = Loc.F("{0}  (vendor {1} · device {2})", $"{vendor}:{device}", vendor, device);
+        _info["subsystem"].Text = Loc.F("0x{0:X8}  ·  rev 0x{1:X}", info.SubsystemId, info.RevisionId);
         _info["vram"].Text = t.HasMemory ? $"{t.MemoryTotalMB} MB" : "—";
         _info["shared"].Text = t.HasMemory && t.SharedMemoryMB > 0 ? $"{t.SharedMemoryMB} MB" : "—";
 
         BuildCapabilities(api, t);
 
         _diagnostics = string.Join(Environment.NewLine,
-            Loc.T("NV Panel 诊断信息"),
+            Loc.T("NV Panel Diagnostics"),
             $"GPU: {info.DisplayName}",
             $"Driver: {info.DriverVersion} (internal {info.DriverVersionNumber}, branch {info.DriverBranch})",
             $"VBIOS: {info.VbiosVersion}",
@@ -200,22 +200,22 @@ public sealed class AboutPage : UserControl
         _capabilities.Children.Clear();
         if (api == null)
         {
-            var err = Ui.T("NVAPI 初始化失败，无法检测显卡能力。", 12.5, Palette.Red);
+            var err = Ui.T("NVAPI initialization failed; capabilities cannot be checked.", 12.5, Palette.Red);
             err.Margin = new Thickness(0, 8, 0, 8);
             _capabilities.Children.Add(err);
             return;
         }
 
-        AddCapability("温度传感器", t.HasTemperature ? $"{t.TemperatureC}°C" : "未提供", t.HasTemperature);
-        AddCapability("GPU 占用率", t.HasUtilization ? Loc.F("核心 {0}% · 显存 {1}%", t.GpuUtilization.ToString("0"), t.MemoryUtilization.ToString("0")) : "当前驱动未提供", t.HasUtilization);
-        AddCapability("时钟频率", t.HasClocks ? Loc.F("核心 {0} MHz · 显存 {1} MHz", t.CoreClockMHz, t.MemoryClockMHz) : "当前驱动未提供", t.HasClocks);
-        AddCapability("显存信息", t.HasMemory ? Loc.F("{0} / {1} MB 已用", t.MemoryUsedMB, t.MemoryTotalMB) : "未提供", t.HasMemory);
-        AddCapability("风扇转速", t.HasFan ? $"{t.FanRpm} RPM" : "此显卡 / 驱动未暴露转速传感器", t.HasFan);
+        AddCapability("Temperature sensor", t.HasTemperature ? $"{t.TemperatureC}°C" : "Not available", t.HasTemperature);
+        AddCapability("GPU usage", t.HasUtilization ? Loc.F("Core {0}% · VRAM {1}%", t.GpuUtilization.ToString("0"), t.MemoryUtilization.ToString("0")) : "Not provided by the driver", t.HasUtilization);
+        AddCapability("Clocks", t.HasClocks ? Loc.F("Core {0} MHz · Memory {1} MHz", t.CoreClockMHz, t.MemoryClockMHz) : "Not provided by the driver", t.HasClocks);
+        AddCapability("VRAM info", t.HasMemory ? Loc.F("{0} / {1} MB used", t.MemoryUsedMB, t.MemoryTotalMB) : "Not available", t.HasMemory);
+        AddCapability("Fan speed", t.HasFan ? $"{t.FanRpm} RPM" : "No tachometer exposed by this GPU / driver", t.HasFan);
         bool dvcOk = api.PrimaryDisplay?.DvcAvailable == true;
-        AddCapability("NVIDIA 数字振动", dvcOk ? Loc.F("当前 {0}%，范围 {1}–{2}", api.PrimaryDisplay!.DvcCurrent, api.PrimaryDisplay.DvcMin, api.PrimaryDisplay.DvcMax) : "当前显示输出不可用（可能由核显驱动内屏）", dvcOk);
-        AddCapability("风扇控制", t.CanControlFan ? Loc.F("可用 · {0} 个风扇，支持手动转速", t.FanCount) : t.HasFan ? Loc.F("仅可读取转速（{0}），驱动未开放控制", t.FanBackend) : "当前显卡 / 驱动未暴露风扇接口", t.CanControlFan);
-        AddCapability("3D 驱动设置 (DRS)", Loc.F("{0} 项常用设置 · 支持全局与按程序配置", DrsCatalog.All.Count), true);
-        AddCapability("显示输出", "分辨率与刷新率通过 Win32 显示 API 控制", true);
+        AddCapability("NVIDIA Digital Vibrance", dvcOk ? Loc.F("Current {0}%, range {1}–{2}", api.PrimaryDisplay!.DvcCurrent, api.PrimaryDisplay.DvcMin, api.PrimaryDisplay.DvcMax) : "Unavailable on this output (internal display may be driven by the iGPU)", dvcOk);
+        AddCapability("Fan Control", t.CanControlFan ? Loc.F("Available · {0} fan(s), manual control supported", t.FanCount) : t.HasFan ? Loc.F("Read-only ({0}); control not exposed", t.FanBackend) : "No fan interface exposed by this GPU / driver", t.CanControlFan);
+        AddCapability("3D driver settings (DRS)", Loc.F("{0} common settings · global and per-program", DrsCatalog.All.Count), true);
+        AddCapability("Display output", "Resolution and refresh rate via Win32 display API", true);
     }
 
     private void AddCapability(string name, string detail, bool ok)
@@ -235,7 +235,7 @@ public sealed class AboutPage : UserControl
         Grid.SetColumn(texts, 1);
         grid.Children.Add(texts);
 
-        var badge = Ui.Badge(ok ? "可用" : "不支持", ok ? Palette.AccentBright : Palette.TextSecondary);
+        var badge = Ui.Badge(ok ? "Available" : "Not supported", ok ? Palette.AccentBright : Palette.TextSecondary);
         Grid.SetColumn(badge, 2);
         grid.Children.Add(badge);
         _capabilities.Children.Add(grid);
@@ -249,12 +249,12 @@ public sealed class AboutPage : UserControl
             var dp = new DataPackage();
             dp.SetText(_diagnostics);
             Clipboard.SetContent(dp);
-            _copyStatus.Text = Loc.T("诊断信息已复制到剪贴板");
+            _copyStatus.Text = Loc.T("Diagnostics copied to clipboard");
             _copyStatus.Foreground = Palette.AccentBright;
         }
         catch (Exception ex)
         {
-            _copyStatus.Text = Loc.F("复制失败：{0}", ex.Message);
+            _copyStatus.Text = Loc.F("Copy failed: {0}", ex.Message);
             _copyStatus.Foreground = Palette.Red;
         }
     }

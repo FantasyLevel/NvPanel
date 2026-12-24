@@ -181,7 +181,7 @@ public sealed class MiniMonitorWindow
 
             string temp = paused ? "—" : (t!.HasTemperature ? $"{t.TemperatureC}°C" : "—");
             string stats = paused
-                ? Loc.T("已暂停")
+                ? Loc.T("Paused")
                 : $"GPU {(t!.HasUtilization ? $"{t.GpuUtilization:0}%" : "—")}   VRAM {(t.HasMemory ? $"{t.MemoryUsedMB} MB" : "—")}";
             string clocks = paused
                 ? "CORE —   MEM —"

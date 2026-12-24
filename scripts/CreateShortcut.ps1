@@ -10,7 +10,7 @@ if (-not (Test-Path -LiteralPath $exe)) {
     $baseDir = $PSScriptRoot
 }
 if (-not (Test-Path -LiteralPath $exe)) {
-    Write-Host '未找到 NvPanel.exe，请把本脚本放在 NV Panel 程序目录或 scripts 子目录中使用。' -ForegroundColor Red
+    Write-Host 'NvPanel.exe was not found. Put this script in the NV Panel app folder or its scripts subfolder.' -ForegroundColor Red
     exit 1
 }
 
@@ -22,7 +22,7 @@ function New-Shortcut([string]$Path) {
     $sc.TargetPath = $exe
     $sc.WorkingDirectory = $baseDir
     $sc.IconLocation = "$exe,0"
-    $sc.Description = 'NV Panel — NVIDIA 显卡控制台'
+    $sc.Description = 'NV Panel - NVIDIA Control Panel'
     $sc.Save()
 }
 
@@ -32,5 +32,5 @@ New-Shortcut (Join-Path $desktop 'NV Panel.lnk')
 $programs = [Environment]::GetFolderPath('Programs')
 if ($programs) { New-Shortcut (Join-Path $programs 'NV Panel.lnk') }
 
-Write-Host "已创建快捷方式：桌面 & 开始菜单 → NV Panel" -ForegroundColor Green
-Write-Host "程序位置：$exe"
+Write-Host "Shortcuts created: Desktop & Start Menu -> NV Panel" -ForegroundColor Green
+Write-Host "App location: $exe"

@@ -18,7 +18,7 @@ if (-not $SkipPublish) {
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
 }
 if (-not (Test-Path -LiteralPath (Join-Path $dist 'NvPanel.exe'))) {
-    throw "找不到 $dist\NvPanel.exe，请先执行发布或去掉 -SkipPublish。"
+    throw "$dist\NvPanel.exe was not found. Publish first or remove -SkipPublish."
 }
 
 if (Test-Path -LiteralPath $release) { Remove-Item -LiteralPath $release -Recurse -Force }
@@ -44,23 +44,25 @@ Copy-Item -LiteralPath (Join-Path $root 'scripts\CreateShortcut.ps1') -Destinati
 Copy-Item -LiteralPath (Join-Path $root 'scripts\CreateShortcut.cmd') -Destination (Join-Path $portableDir 'CreateShortcut.cmd') -Force
 
 $guide = @"
-NV Panel $Version — 便携版使用说明
+NV Panel $Version - Portable edition
 
-1. 直接运行本目录下的 NvPanel.exe（自包含，无需安装 .NET / Windows App Runtime / NVIDIA App）。
-2. 双击 CreateShortcut.cmd 可创建桌面和开始菜单快捷方式。
-3. 需要：64 位 Windows 10 1809+ 或 Windows 11，以及正常安装的 NVIDIA 显卡驱动。
-4. 请勿只复制 NvPanel.exe —— 必须保留整个文件夹（包含运行时 DLL 与 resources.pri）。
-5. 设计规范与实现说明见 docs\DESIGN.md，更多信息见 README.md。
+1. Run NvPanel.exe in this folder (self-contained; no .NET, Windows App Runtime or NVIDIA App installation needed).
+2. Run CreateShortcut.cmd to create Desktop and Start Menu shortcuts.
+3. Requirements: 64-bit Windows 10 1809+ or Windows 11, plus a working NVIDIA display driver.
+4. Do not copy NvPanel.exe alone - keep the whole folder (runtime DLLs and resources.pri are required).
+5. See docs\DESIGN.md for design notes and README.md for usage, compatibility and build information.
 "@
-Set-Content -LiteralPath (Join-Path $portableDir '开始使用.txt') -Value $guide -Encoding UTF8
+Set-Content -LiteralPath (Join-Path $portableDir 'Getting Started.txt') -Value $guide -Encoding UTF8
 
 # ---------- 2. source ----------
 Write-Host "==> assemble source folder" -ForegroundColor Cyan
 New-Item -ItemType Directory -Force -Path (Join-Path $sourceDir 'NvPanel') | Out-Null
 $srcRoot = Join-Path $sourceDir 'NvPanel'
-$rootFiles = @('NvPanel.csproj', 'app.manifest', 'App.xaml', 'App.xaml.cs', 'AppSettings.cs', 'Elevation.cs', 'Loc.cs', 'MainWindow.xaml', 'MainWindow.xaml.cs', 'NvContext.cs', 'ThemeManager.cs', 'TrayIcon.cs', 'WindowSnapshot.cs', 'StartupManager.cs', 'SingleInstance.cs', 'UpdateService.cs', 'UpdateUI.cs', 'SetupWizard.cs', 'MiniMonitorWindow.cs', 'MonitorHistory.cs', 'Logger.cs', 'Ui.cs', 'README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md', '.gitignore')
+$rootFiles = @('NvPanel.csproj', 'app.manifest', 'App.xaml', 'App.xaml.cs', 'AppSettings.cs', 'Elevation.cs', 'Loc.cs', 'MainWindow.xaml', 'MainWindow.xaml.cs', 'NvContext.cs', 'ThemeManager.cs', 'TrayIcon.cs', 'WindowSnapshot.cs', 'StartupManager.cs', 'SingleInstance.cs', 'UpdateService.cs', 'UpdateUI.cs', 'SetupWizard.cs', 'MiniMonitorWindow.cs', 'MonitorHistory.cs', 'Logger.cs', 'Ui.cs', 'README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md', '.gitignore', '.editorconfig')
 foreach ($f in $rootFiles) { Copy-Item -LiteralPath (Join-Path $root $f) -Destination $srcRoot -Force }
-foreach ($d in @('Assets', 'Core', 'Views', 'docs', 'scripts')) {
+$sourceDirs = @('Assets', 'Core', 'Views', 'docs', 'scripts')
+if (Test-Path -LiteralPath (Join-Path $root '.github')) { $sourceDirs += '.github' }
+foreach ($d in $sourceDirs) {
     Copy-Item -LiteralPath (Join-Path $root $d) -Destination (Join-Path $srcRoot $d) -Recurse -Force
 }
 
@@ -74,18 +76,18 @@ Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $kitDir -Force
 Copy-Item -LiteralPath (Join-Path $root 'THIRD-PARTY-NOTICES.md') -Destination $kitDir -Force
 Copy-Item -LiteralPath (Join-Path $root 'docs') -Destination (Join-Path $kitDir 'docs') -Recurse -Force
 $kitGuide = @"
-NV Panel $Version — 完整套件
+NV Panel $Version - Complete kit
 
-app\        可直接运行的便携版（入口 app\NvPanel.exe）
-source\     完整源码（source\NvPanel.csproj），含 docs\ 与 scripts\build-release.ps1
-docs\       设计规范与实现说明（docs\DESIGN.md）及实机截图
-README.md   功能、兼容性、构建与使用说明
-LICENSE     MIT 许可证
-THIRD-PARTY-NOTICES.md  第三方参考与组件声明
+app\        Ready-to-run portable app (start app\NvPanel.exe)
+source\     Complete source (source\NvPanel.csproj), including docs\ and scripts\build-release.ps1
+docs\       Design notes (docs\DESIGN.md) and screenshots
+README.md   Features, compatibility, build and usage information
+LICENSE     MIT license
+THIRD-PARTY-NOTICES.md  Third-party references and component notices
 
-快速开始：直接运行 app\NvPanel.exe；需要快捷方式时双击 app\CreateShortcut.cmd。
+Quick start: run app\NvPanel.exe. For shortcuts, run app\CreateShortcut.cmd.
 "@
-Set-Content -LiteralPath (Join-Path $kitDir '开始使用.txt') -Value $kitGuide -Encoding UTF8
+Set-Content -LiteralPath (Join-Path $kitDir 'Getting Started.txt') -Value $kitGuide -Encoding UTF8
 
 # ---------- 4. zip ----------
 function New-Zip([string]$ZipPath, [string]$Folder) {

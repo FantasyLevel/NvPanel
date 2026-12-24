@@ -4,7 +4,6 @@ on:
   push:
     tags:
       - 'v*'
-  workflow_dispatch:
 
 permissions:
   contents: write
@@ -15,6 +14,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup .NET 8
         uses: actions/setup-dotnet@v4
@@ -29,61 +30,97 @@ jobs:
           if ($tag -notmatch '^v') { $tag = "v" + $tag }
           $version = $tag.TrimStart('v')
           [xml]$csproj = Get-Content .\NvPanel.csproj
-          $projVersion = @($csproj.Project.PropertyGroup.Version)[0]
-          if ($version -ne $projVersion -and -not $version.StartsWith("$projVersion-")) {
-            throw "Tag version '$version' does not match NvPanel.csproj <Version> '$projVersion'. Bump the version first."
+          $pg = @($csproj.Project.PropertyGroup)[0]
+          $projVersion = [string]$pg.Version
+          $infoVersion = if ($pg.InformationalVersion) { [string]$pg.InformationalVersion } else { $projVersion }
+          $ok = ($version -eq $infoVersion) -or ($version -eq $projVersion) -or
+                $version.StartsWith("$projVersion-") -or $version.StartsWith("$infoVersion-")
+          if (-not $ok) {
+            throw "Tag version '$version' does not match csproj Version '$projVersion' / InformationalVersion '$infoVersion'."
           }
+          $isPrerelease = $version.Contains('-')
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "version=$version" >> $env:GITHUB_OUTPUT
+          "prerelease=$($isPrerelease.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
-      - name: Check if the release already exists
-        id: existing
+      - name: Verify clean tag checkout
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          $status = git status --porcelain
+          if ($status) { throw "Working tree is not clean:`n$status" }
           $tag = "${{ steps.ver.outputs.tag }}"
-          gh release view $tag --repo "${{ github.repository }}" *> $null
-          if ($LASTEXITCODE -eq 0) {
-            "exists=true" >> $env:GITHUB_OUTPUT
-            Write-Host "Release $tag already exists; skipping automated build/publish."
-          } else {
-            "exists=false" >> $env:GITHUB_OUTPUT
-          }
+          $tagCommit = (git rev-list -n 1 $tag 2>$null)
+          if (-not $tagCommit) { throw "Tag $tag was not found in the checkout (fetch-depth: 0 required)." }
+          $tagCommit = $tagCommit.Trim()
+          $head = (git rev-parse HEAD).Trim()
+          if ($tagCommit -ne $head) { throw "HEAD $head does not match tag $tag ($tagCommit)" }
+          "TAG_COMMIT=$head" >> $env:GITHUB_ENV
+          Write-Host "Clean checkout of $tag at $head"
 
       - name: Build portable / kit / source packages
-        if: steps.existing.outputs.exists != 'true'
         shell: pwsh
         run: |
           .\scripts\build-release.ps1 -DotNet dotnet -Version "${{ steps.ver.outputs.version }}"
 
-      - name: Generate SHA256 checksums
-        if: steps.existing.outputs.exists != 'true'
+      - name: Verify built executable matches the tag commit
+        shell: pwsh
+        run: |
+          $version = "${{ steps.ver.outputs.version }}"
+          $exe = Join-Path "release" "NVPanel-$version-win-x64-portable\NvPanel.exe"
+          if (-not (Test-Path $exe)) { throw "Missing $exe" }
+          $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $exe))
+          Write-Host "ProductVersion=$($vi.ProductVersion) FileVersion=$($vi.FileVersion)"
+          if (-not $vi.ProductVersion.StartsWith($version)) {
+            throw "Built exe ProductVersion '$($vi.ProductVersion)' does not match tag version '$version'"
+          }
+          if (-not $vi.ProductVersion.Contains($env:TAG_COMMIT)) {
+            throw "Built exe ProductVersion '$($vi.ProductVersion)' does not contain tag commit $($env:TAG_COMMIT)"
+          }
+
+      - name: Generate SHA256 checksums and build info
         shell: pwsh
         run: |
           Get-ChildItem .\release -Filter *.zip | Sort-Object Name | ForEach-Object {
             $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
             "$hash  $($_.Name)"
           } | Set-Content .\release\SHA256SUMS.txt -Encoding ascii
+          @(
+            "NV Panel ${{ steps.ver.outputs.version }}",
+            "Tag: ${{ steps.ver.outputs.tag }}",
+            "Commit: $env:TAG_COMMIT",
+            "Run: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID",
+            "BuiltAt: $(Get-Date -Format o)",
+            "DotNet: $(dotnet --version)"
+          ) | Set-Content .\release\BUILD-INFO.txt -Encoding utf8
           Get-Content .\release\SHA256SUMS.txt
+          Get-Content .\release\BUILD-INFO.txt
 
       - name: Prepare release notes
-        if: steps.existing.outputs.exists != 'true'
         shell: pwsh
         run: |
           $tag = "${{ steps.ver.outputs.tag }}"
           $file = "docs/releases/$tag.md"
-          if (Test-Path $file) { Copy-Item $file release-notes.md } else { Set-Content release-notes.md "NV Panel $tag" }
+          if (Test-Path $file) {
+            Copy-Item $file release-notes.md
+          } else {
+            @(
+              "## NV Panel ${{ steps.ver.outputs.version }}",
+              "",
+              "Built automatically from tag ``$tag`` at commit ``$env:TAG_COMMIT``.",
+              "See the attached zips and ``SHA256SUMS.txt``."
+            ) | Set-Content release-notes.md -Encoding utf8
+          }
 
       - name: Publish GitHub Release
-        if: steps.existing.outputs.exists != 'true'
         uses: softprops/action-gh-release@v2
         with:
           name: NV Panel ${{ steps.ver.outputs.tag }}
           body_path: release-notes.md
-          prerelease: ${{ contains(steps.ver.outputs.tag, '-') }}
+          prerelease: ${{ steps.ver.outputs.prerelease == 'true' }}
+          overwrite_files: true
           files: |
             release/NVPanel-*-win-x64-portable.zip
             release/NVPanel-*-kit.zip
             release/NVPanel-*-source.zip
             release/SHA256SUMS.txt
+            release/BUILD-INFO.txt

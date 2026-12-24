@@ -28,7 +28,7 @@ public static class Elevation
         string? exe = Environment.ProcessPath;
         if (string.IsNullOrEmpty(exe))
         {
-            error = Loc.T("无法确定当前程序路径。");
+            error = Loc.T("Unable to determine the current executable path.");
             return false;
         }
         try
@@ -64,7 +64,7 @@ public static class Elevation
         string? exe = Environment.ProcessPath;
         if (string.IsNullOrEmpty(exe))
         {
-            error = Loc.T("无法确定当前程序路径。");
+            error = Loc.T("Unable to determine the current executable path.");
             return false;
         }
         try

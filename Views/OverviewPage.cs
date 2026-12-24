@@ -19,9 +19,9 @@ public sealed class OverviewPage : UserControl
     private Button _manageDisplayButton = null!;
     private Button _go3DButton = null!;
 
-    private readonly TextBlock _heroName = Ui.T("NVIDIA 显卡", 32, Palette.TextPrimary, FontWeights.SemiBold);
+    private readonly TextBlock _heroName = Ui.T("NVIDIA GPU", 32, Palette.TextPrimary, FontWeights.SemiBold);
     private readonly TextBlock _heroSub = Ui.T("", 13.5, Palette.TextSecondary);
-    private readonly TextBlock _chipDriver = Ui.T("驱动 —", 11.5, Palette.TextPrimary, FontWeights.SemiBold, false);
+    private readonly TextBlock _chipDriver = Ui.T("Driver —", 11.5, Palette.TextPrimary, FontWeights.SemiBold, false);
     private readonly TextBlock _chipVbios = Ui.T("VBIOS —", 11.5, Palette.TextPrimary, FontWeights.SemiBold, false);
     private readonly TextBlock _chipPci = Ui.T("PCI —", 11.5, Palette.TextPrimary, FontWeights.SemiBold, false);
 
@@ -32,7 +32,7 @@ public sealed class OverviewPage : UserControl
     private readonly PathFigure _gaugeFigure;
 
     private readonly TextBlock _gpuValue = Ui.T("—", 24, Palette.TextPrimary, FontWeights.SemiBold, false);
-    private readonly TextBlock _gpuSub = Ui.T("3D 引擎实时占用率", 11.5, Palette.TextTertiary);
+    private readonly TextBlock _gpuSub = Ui.T("Real-time 3D engine load", 11.5, Palette.TextTertiary);
     private readonly ProgressBar _gpuBar = Ui.Bar(Palette.AccentBright);
 
     private readonly TextBlock _memValue = Ui.T("—", 24, Palette.TextPrimary, FontWeights.SemiBold, false);
@@ -40,9 +40,9 @@ public sealed class OverviewPage : UserControl
     private readonly ProgressBar _memBar = Ui.Bar(Palette.Blue);
 
     private readonly TextBlock _coreValue = Ui.T("—", 24, Palette.TextPrimary, FontWeights.SemiBold, false);
-    private readonly TextBlock _coreSub = Ui.T("实时核心频率", 11.5, Palette.TextTertiary);
+    private readonly TextBlock _coreSub = Ui.T("Live core clock", 11.5, Palette.TextTertiary);
     private readonly TextBlock _vramValue = Ui.T("—", 24, Palette.TextPrimary, FontWeights.SemiBold, false);
-    private readonly TextBlock _vramSub = Ui.T("实时显存频率", 11.5, Palette.TextTertiary);
+    private readonly TextBlock _vramSub = Ui.T("Live memory clock", 11.5, Palette.TextTertiary);
 
     private readonly TextBlock _dispMode = Ui.T("—", 25, Palette.TextPrimary, FontWeights.SemiBold, false);
     private readonly TextBlock _dispSub = Ui.T("", 12.5, Palette.TextSecondary);
@@ -70,8 +70,8 @@ public sealed class OverviewPage : UserControl
         // Header
         var liveBadge = Ui.H(8);
         liveBadge.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = Palette.AccentBright, VerticalAlignment = VerticalAlignment.Center });
-        liveBadge.Children.Add(Ui.T("实时监控", 12, Palette.TextSecondary, FontWeights.SemiBold, false));
-        page.Children.Add(Ui.PageHeader("概览", "查看显卡的实时状态、显示输出与快捷操作", Ui.Card(liveBadge, new Thickness(10, 4, 10, 4), radius: 8)));
+        liveBadge.Children.Add(Ui.T("Live monitoring", 12, Palette.TextSecondary, FontWeights.SemiBold, false));
+        page.Children.Add(Ui.PageHeader("Overview", "Live GPU status, display output and quick actions", Ui.Card(liveBadge, new Thickness(10, 4, 10, 4), radius: 8)));
 
         // Gauge geometry (drawn in a 150x150 canvas)
         _gaugeFigure = new PathFigure { StartPoint = new Point(75, 9), IsClosed = false };
@@ -95,7 +95,7 @@ public sealed class OverviewPage : UserControl
         heroLeft.VerticalAlignment = VerticalAlignment.Center;
         var brandRow = Ui.H(8);
         brandRow.Children.Add(Ui.Badge("NVIDIA", Palette.AccentBright));
-        brandRow.Children.Add(Ui.T("NVAPI 已连接", 11.5, Palette.TextSecondary, FontWeights.SemiBold, false));
+        brandRow.Children.Add(Ui.T("NVAPI connected", 11.5, Palette.TextSecondary, FontWeights.SemiBold, false));
         heroLeft.Children.Add(brandRow);
         heroLeft.Children.Add(_heroName);
         heroLeft.Children.Add(_heroSub);
@@ -127,7 +127,7 @@ public sealed class OverviewPage : UserControl
         _tempUnit.VerticalAlignment = VerticalAlignment.Bottom;
         tempRow.Children.Add(_tempUnit);
         gaugeText.Children.Add(tempRow);
-        var tempLabel = Ui.T("GPU 温度", 11.5, Palette.TextSecondary, FontWeights.SemiBold, false);
+        var tempLabel = Ui.T("GPU temperature", 11.5, Palette.TextSecondary, FontWeights.SemiBold, false);
         tempLabel.HorizontalAlignment = HorizontalAlignment.Center;
         gaugeText.Children.Add(tempLabel);
         gaugeHolder.Children.Add(gaugeText);
@@ -151,10 +151,10 @@ public sealed class OverviewPage : UserControl
         // Stats row
         _statsGrid = new Grid { ColumnSpacing = 14 };
         for (int i = 0; i < 4; i++) _statsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        _statsGrid.Children.Add(StatCard(0, "GPU", Palette.AccentBright, "核心占用", _gpuValue, _gpuSub, _gpuBar, "GPU"));
-        _statsGrid.Children.Add(StatCard(1, "VRAM", Palette.Blue, "显存占用", _memValue, _memSub, _memBar, "显存"));
-        _statsGrid.Children.Add(StatCard(2, "CLK", Palette.Amber, "核心频率", _coreValue, _coreSub, null, "核心"));
-        _statsGrid.Children.Add(StatCard(3, "MEM", Palette.Purple, "显存频率", _vramValue, _vramSub, null, "显存"));
+        _statsGrid.Children.Add(StatCard(0, "GPU", Palette.AccentBright, "GPU Usage", _gpuValue, _gpuSub, _gpuBar, "GPU"));
+        _statsGrid.Children.Add(StatCard(1, "VRAM", Palette.Blue, "VRAM Usage", _memValue, _memSub, _memBar, "VRAM"));
+        _statsGrid.Children.Add(StatCard(2, "CLK", Palette.Amber, "Core clock", _coreValue, _coreSub, null, "Core"));
+        _statsGrid.Children.Add(StatCard(3, "MEM", Palette.Purple, "Memory clock", _vramValue, _vramSub, null, "VRAM"));
         page.Children.Add(_statsGrid);
 
         // Bottom row
@@ -220,8 +220,8 @@ public sealed class OverviewPage : UserControl
         var head = Ui.H(10);
         head.Children.Add(Ui.DisplayIconTile(Palette.Blue, 34, 34, 20));
         var headTexts = Ui.V(1);
-        headTexts.Children.Add(Ui.T("当前显示", 15, Palette.TextPrimary, FontWeights.SemiBold, false));
-        headTexts.Children.Add(Ui.T("主显示器输出模式", 11.5, Palette.TextTertiary, false));
+        headTexts.Children.Add(Ui.T("Current Display", 15, Palette.TextPrimary, FontWeights.SemiBold, false));
+        headTexts.Children.Add(Ui.T("Primary display output mode", 11.5, Palette.TextTertiary, false));
         head.Children.Add(headTexts);
         stack.Children.Add(head);
 
@@ -236,12 +236,12 @@ public sealed class OverviewPage : UserControl
         var rows = new Grid { RowSpacing = 6, ColumnSpacing = 12 };
         rows.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        AddInfoRow(rows, 0, "显示器", _dispMonitor);
-        AddInfoRow(rows, 1, "适配器", _dispAdapter);
-        AddInfoRow(rows, 2, "数字振动", _dispDvc);
+        AddInfoRow(rows, 0, "Display device", _dispMonitor);
+        AddInfoRow(rows, 1, "Adapter", _dispAdapter);
+        AddInfoRow(rows, 2, "Digital Vibrance", _dispDvc);
         stack.Children.Add(rows);
 
-        _manageDisplayButton = Ui.GhostButton("管理显示设置", "\uE7F4");
+        _manageDisplayButton = Ui.GhostButton("Manage display", "\uE7F4");
         _manageDisplayButton.Margin = new Thickness(0, 11, 0, 0);
         _manageDisplayButton.Click += (_, _) => _navigate("display");
         stack.Children.Add(_manageDisplayButton);
@@ -266,42 +266,42 @@ public sealed class OverviewPage : UserControl
         var head = Ui.H(10);
         head.Children.Add(Ui.IconTile("⚡", Palette.Amber, 34, 34, 15));
         var headTexts = Ui.V(1);
-        headTexts.Children.Add(Ui.T("快捷操作", 15, Palette.TextPrimary, FontWeights.SemiBold, false));
-        headTexts.Children.Add(Ui.T("常用入口与一键维护", 11.5, Palette.TextTertiary, false));
+        headTexts.Children.Add(Ui.T("Quick Actions", 15, Palette.TextPrimary, FontWeights.SemiBold, false));
+        headTexts.Children.Add(Ui.T("Shortcuts and one-click maintenance", 11.5, Palette.TextTertiary, false));
         head.Children.Add(headTexts);
         stack.Children.Add(head);
 
-        _go3DButton = Ui.GhostButton("调整 3D 设置", "\uE713");
+        _go3DButton = Ui.GhostButton("Adjust 3D settings", "\uE713");
         _go3DButton.HorizontalAlignment = HorizontalAlignment.Stretch;
         _go3DButton.Margin = new Thickness(0, 8, 0, 0);
         _go3DButton.Click += (_, _) => _navigate("settings");
         stack.Children.Add(_go3DButton);
 
-        var reset = Ui.GhostButton("恢复全局 3D 默认值", "\uE777");
+        var reset = Ui.GhostButton("Reset global 3D defaults", "\uE777");
         reset.HorizontalAlignment = HorizontalAlignment.Stretch;
         reset.Click += async (_, _) =>
         {
             reset.IsEnabled = false;
-            _actionStatus.Text = Loc.T("正在恢复默认值…");
+            _actionStatus.Text = Loc.T("Restoring defaults…");
             try
             {
                 await NvDrs.ResetProfileAsync(null);
-                _actionStatus.Text = Loc.T("已恢复全局 3D 设置默认值");
+                _actionStatus.Text = Loc.T("Global 3D settings restored to defaults");
             }
             catch (Exception ex)
             {
-                _actionStatus.Text = Loc.F("操作失败：{0}", ex.Message);
+                _actionStatus.Text = Loc.F("Action failed: {0}", ex.Message);
             }
             reset.IsEnabled = true;
         };
         stack.Children.Add(reset);
 
-        var winDisplay = Ui.GhostButton("Windows 显示设置", "\uE7F4");
+        var winDisplay = Ui.GhostButton("Windows display settings", "\uE7F4");
         winDisplay.HorizontalAlignment = HorizontalAlignment.Stretch;
         winDisplay.Click += (_, _) => LegacyTools.OpenWindowsDisplaySettings();
         stack.Children.Add(winDisplay);
 
-        var legacy = Ui.GhostButton("经典 NVIDIA 控制面板", "\uE8A7");
+        var legacy = Ui.GhostButton("Classic NVIDIA Control Panel", "\uE8A7");
         legacy.HorizontalAlignment = HorizontalAlignment.Stretch;
         legacy.Click += (_, _) => LegacyTools.OpenLegacyControlPanel();
         stack.Children.Add(legacy);
@@ -362,14 +362,14 @@ public sealed class OverviewPage : UserControl
         {
             var st = DisplayNative.GetState();
             _dispMode.Text = $"{st.Width} × {st.Height}";
-            _dispSub.Text = Loc.F("{0} Hz  ·  {1} 位色  ·  {2}", st.RefreshRate, st.BitsPerPixel, st.DeviceName.Replace(@"\\.\", ""));
+            _dispSub.Text = Loc.F("{0} Hz  ·  {1}-bit color  ·  {2}", st.RefreshRate, st.BitsPerPixel, st.DeviceName.Replace(@"\\.\", ""));
             _dispMonitor.Text = st.MonitorName;
             _dispAdapter.Text = st.AdapterName;
         }
         catch { /* ignore */ }
 
         var dvc = NvContext.Api?.PrimaryDisplay;
-        _dispDvc.Text = dvc == null ? "—" : !dvc.DvcAvailable ? Loc.T("当前输出不可用") : Loc.F("{0}%  (默认 {1}%)", dvc.DvcCurrent, dvc.DvcDefault);
+        _dispDvc.Text = dvc == null ? "—" : !dvc.DvcAvailable ? Loc.T("Unavailable on this output") : Loc.F("{0}%  (default {1}%)", dvc.DvcCurrent, dvc.DvcDefault);
     }
 
     private void UpdateTelemetry()
@@ -377,9 +377,9 @@ public sealed class OverviewPage : UserControl
         var api = NvContext.Api;
         if (api == null)
         {
-            _heroName.Text = Loc.T("未检测到 NVIDIA 显卡");
-            _heroSub.Text = Loc.T("NVAPI 初始化失败");
-            _chipDriver.Text = Loc.T("驱动 —");
+            _heroName.Text = Loc.T("No NVIDIA GPU detected");
+            _heroSub.Text = Loc.T("NVAPI initialization failed");
+            _chipDriver.Text = Loc.T("Driver —");
             _chipVbios.Text = Loc.T("VBIOS —");
             _chipPci.Text = Loc.T("PCI —");
             _tempText.Text = "—";
@@ -393,9 +393,9 @@ public sealed class OverviewPage : UserControl
         var info = api.Info;
         _heroName.Text = info.DisplayName;
         _heroSub.Text = NvContext.Telemetry.HasMemory
-            ? Loc.F("NVIDIA GPU  ·  {0} MB 显存  ·  驱动 {1}", NvContext.Telemetry.MemoryTotalMB, info.DriverVersion)
-            : "NVIDIA GPU  ·  " + Loc.F("驱动 {0}", info.DriverVersion);
-        _chipDriver.Text = Loc.F("驱动 {0}", info.DriverVersion);
+            ? Loc.F("NVIDIA GPU  ·  {0} MB VRAM  ·  Driver {1}", NvContext.Telemetry.MemoryTotalMB, info.DriverVersion)
+            : "NVIDIA GPU  ·  " + Loc.F("Driver {0}", info.DriverVersion);
+        _chipDriver.Text = Loc.F("Driver {0}", info.DriverVersion);
         _chipVbios.Text = Loc.F("VBIOS {0}", info.VbiosVersion);
         _chipPci.Text = $"PCI {info.DeviceId & 0xFFFF:X4}:{info.DeviceId >> 16:X4}";
 
@@ -406,13 +406,13 @@ public sealed class OverviewPage : UserControl
             var color = t.TemperatureC >= 85 ? Palette.Red : t.TemperatureC >= 70 ? Palette.Amber : Palette.AccentBright;
             _tempText.Foreground = color;
             _gaugeArc.Stroke = color;
-            _tempRange.Text = Loc.F("范围 {0}–{1}°C", t.TemperatureMin, t.TemperatureMax);
+            _tempRange.Text = Loc.F("Range {0}–{1}°C", t.TemperatureMin, t.TemperatureMax);
             UpdateGauge(t.TemperatureC, t.TemperatureMin, t.TemperatureMax);
         }
         else
         {
             _tempText.Text = "—";
-            _tempRange.Text = Loc.T("温度传感器不可用");
+            _tempRange.Text = Loc.T("Temperature sensor unavailable");
             _gaugeFigure.Segments.Clear();
             _gaugeFigure.Segments.Add(new ArcSegment { Point = new Point(75, 9), Size = new Size(66, 66), SweepDirection = SweepDirection.Clockwise });
         }
@@ -421,7 +421,7 @@ public sealed class OverviewPage : UserControl
         {
             _gpuValue.Text = $"{t.GpuUtilization:0}%";
             _gpuBar.Value = Math.Clamp(t.GpuUtilization, 0, 100);
-            _gpuSub.Text = Loc.F("3D 引擎  ·  显存控制器 {0}%", t.MemoryUtilization.ToString("0"));
+            _gpuSub.Text = Loc.F("3D engine  ·  framebuffer {0}%", t.MemoryUtilization.ToString("0"));
         }
         else if (t.HasClocks)
         {
@@ -433,16 +433,16 @@ public sealed class OverviewPage : UserControl
         if (t.HasMemory)
         {
             _memValue.Text = $"{t.MemoryUsedMB} MB";
-            _memSub.Text = Loc.F("共 {0} MB  ·  已用 {1:0.#}%", t.MemoryTotalMB, Math.Clamp(t.MemoryUsedMB * 100.0 / Math.Max(1, t.MemoryTotalMB), 0, 100));
+            _memSub.Text = Loc.F("{0} MB total  ·  {1:0.#}% used", t.MemoryTotalMB, Math.Clamp(t.MemoryUsedMB * 100.0 / Math.Max(1, t.MemoryTotalMB), 0, 100));
             _memBar.Value = Math.Clamp(t.MemoryUsedMB * 100.0 / Math.Max(1, t.MemoryTotalMB), 0, 100);
         }
 
         if (t.HasClocks)
         {
             _coreValue.Text = $"{t.CoreClockMHz} MHz";
-            _coreSub.Text = t.CoreClockMHz > 0 && t.CoreClockMHz < 350 ? Loc.T("低功耗空闲频率") : Loc.T("实时核心频率");
+            _coreSub.Text = t.CoreClockMHz > 0 && t.CoreClockMHz < 350 ? Loc.T("Low-power idle clock") : Loc.T("Live core clock");
             _vramValue.Text = $"{t.MemoryClockMHz} MHz";
-            _vramSub.Text = Loc.T("实时显存频率");
+            _vramSub.Text = Loc.T("Live memory clock");
         }
     }
 

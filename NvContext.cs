@@ -101,7 +101,7 @@ public static class NvContext
             {
                 FanManualActive = false;
                 Telemetry = Api.ReadTelemetry();
-                FanAutoRestored?.Invoke(Loc.F("GPU 温度达到 {0}°C，已自动恢复自动风扇控制", Telemetry.TemperatureC));
+                FanAutoRestored?.Invoke(Loc.F("GPU reached {0}°C; automatic fan control was restored", Telemetry.TemperatureC));
             }
         }
     }

@@ -71,19 +71,19 @@ public sealed class SettingsPage : UserControl
         var page = Ui.V(14);
         scroll.Content = page;
 
-        page.Children.Add(Ui.PageHeader("3D 设置", "调整全局或指定程序的渲染行为，修改会立即保存到 NVIDIA 驱动", Ui.Badge("DRS", Palette.AccentBright)));
+        page.Children.Add(Ui.PageHeader("3D Settings", "Global and per-application rendering settings, saved to the NVIDIA driver immediately", Ui.Badge("DRS", Palette.AccentBright)));
 
         // ---- tabs + actions ----
-        _tabGlobal = SegButton("全局设置", "\uE774");
-        _tabProgram = SegButton("程序设置", "\uE71D");
+        _tabGlobal = SegButton("Global Settings", "\uE774");
+        _tabProgram = SegButton("Program Settings", "\uE71D");
         _tabGlobal.Click += async (_, _) => await SelectModeAsync("global");
         _tabProgram.Click += async (_, _) => await SelectModeAsync("program");
 
-        _resetButton = Ui.GhostButton("恢复默认", "\uE777");
+        _resetButton = Ui.GhostButton("Reset", "\uE777");
         _resetButton.Click += ResetButton_Click;
-        _deleteButton = Ui.GhostButton("删除配置", "\uE74D");
+        _deleteButton = Ui.GhostButton("Delete Profile", "\uE74D");
         _deleteButton.Click += DeleteButton_Click;
-        _addButton = Ui.PrimaryButton("添加程序", "\uE710");
+        _addButton = Ui.PrimaryButton("Add Program", "\uE710");
         _addButton.Click += AddButton_Click;
 
         var tabs = Ui.H(8);
@@ -107,7 +107,7 @@ public sealed class SettingsPage : UserControl
         _programPanel = Ui.V(10);
         _searchBox = new TextBox
         {
-            PlaceholderText = Loc.T("搜索程序或配置文件（例如：dota、cyberpunk、3dsmax）…"),
+            PlaceholderText = Loc.T("Search programs or profiles (e.g. dota, cyberpunk, 3dsmax)…"),
             CornerRadius = new CornerRadius(8),
             Background = Palette.Tint(0x10),
             BorderBrush = Palette.Tint(0x22),
@@ -119,7 +119,7 @@ public sealed class SettingsPage : UserControl
         _profileResults = Ui.V(2);
         _profilesFooter = Ui.T("", 11.5, Palette.TextTertiary);
         _profilesFooter.Margin = new Thickness(4, 6, 0, 0);
-        _profilesLoading = Ui.T("正在读取 NVIDIA 程序配置…", 12.5, Palette.TextSecondary);
+        _profilesLoading = Ui.T("Loading NVIDIA program profiles…", 12.5, Palette.TextSecondary);
         _profilesLoading.Margin = new Thickness(4, 8, 4, 8);
         var resultStack = Ui.V(0);
         resultStack.Children.Add(_profilesLoading);
@@ -137,7 +137,7 @@ public sealed class SettingsPage : UserControl
         page.Children.Add(_programPanel);
 
         // ---- selected profile summary ----
-        _selectedTitle = Ui.T("全局设置", 16, Palette.TextPrimary, FontWeights.SemiBold, false);
+        _selectedTitle = Ui.T("Global Settings", 16, Palette.TextPrimary, FontWeights.SemiBold, false);
         _selectedSubtitle = Ui.T("", 12, Palette.TextSecondary);
         _selectedBadgeHost = new Border { VerticalAlignment = VerticalAlignment.Center };
         var selectedTexts = Ui.V(2);
@@ -162,7 +162,7 @@ public sealed class SettingsPage : UserControl
             var head = Ui.H(10);
             head.Children.Add(Ui.IconTile(GroupGlyph(group), GroupBrush(group), 32, 32, 10));
             head.Children.Add(Ui.T(group, 15, Palette.TextPrimary, FontWeights.SemiBold, false));
-            head.Children.Add(Ui.T(Loc.F("{0} 项", defs.Count), 11.5, Palette.TextTertiary, false));
+            head.Children.Add(Ui.T(Loc.F("{0} items", defs.Count), 11.5, Palette.TextTertiary, false));
             groupStack.Children.Add(head);
             groupStack.Children.Add(Ui.Divider(10, 0));
             for (int i = 0; i < defs.Count; i++)
@@ -203,17 +203,17 @@ public sealed class SettingsPage : UserControl
 
     private static string GroupGlyph(string group) => group switch
     {
-        "性能与延迟" => "FPS",
-        "抗锯齿" => "AA",
-        "纹理过滤" => "AF",
+        "Performance & Latency" => "FPS",
+        "Anti-aliasing" => "AA",
+        "Texture Filtering" => "AF",
         _ => "AO",
     };
 
     private static SolidColorBrush GroupBrush(string group) => group switch
     {
-        "性能与延迟" => Palette.AccentBright,
-        "抗锯齿" => Palette.Blue,
-        "纹理过滤" => Palette.Amber,
+        "Performance & Latency" => Palette.AccentBright,
+        "Anti-aliasing" => Palette.Blue,
+        "Texture Filtering" => Palette.Amber,
         _ => Palette.Purple,
     };
 
@@ -243,14 +243,14 @@ public sealed class SettingsPage : UserControl
         var icon = Ui.IconTile("APP", Palette.TextSecondary, 46, 46, 11);
         icon.HorizontalAlignment = HorizontalAlignment.Center;
         stack.Children.Add(icon);
-        var title = Ui.T("还没有选择程序", 17, Palette.TextPrimary, FontWeights.SemiBold, false);
+        var title = Ui.T("No program selected", 17, Palette.TextPrimary, FontWeights.SemiBold, false);
         title.HorizontalAlignment = HorizontalAlignment.Center;
         stack.Children.Add(title);
-        var desc = Ui.T("在上方搜索并选择一个已有配置，或点击“添加程序”选择一个 .exe 文件。\nNV Panel 会为它单独保存 3D 设置，不影响全局配置。", 12.5, Palette.TextSecondary);
+        var desc = Ui.T("Search and select an existing profile above, or click Add Program to choose an .exe file.\nNV Panel stores its 3D settings separately without touching global settings.", 12.5, Palette.TextSecondary);
         desc.TextAlignment = TextAlignment.Center;
         desc.MaxWidth = 520;
         stack.Children.Add(desc);
-        var btn = Ui.PrimaryButton("添加程序 (.exe)", "\uE710");
+        var btn = Ui.PrimaryButton("Add program (.exe)", "\uE710");
         btn.HorizontalAlignment = HorizontalAlignment.Center;
         btn.Margin = new Thickness(0, 6, 0, 0);
         btn.Click += AddButton_Click;
@@ -260,7 +260,7 @@ public sealed class SettingsPage : UserControl
 
     private Border BuildSettingRow(DrsSettingDef def, bool isLast)
     {
-        var badge = Ui.Badge("已自定义", Palette.AccentBright, 0x26);
+        var badge = Ui.Badge("Customized", Palette.AccentBright, 0x26);
         badge.Visibility = Visibility.Collapsed;
         badge.Margin = new Thickness(0, 0, 8, 0);
 
@@ -385,17 +385,17 @@ public sealed class SettingsPage : UserControl
         {
             if (IsSupported(row))
             {
-                StyleBadge(row.OverrideBadge, "已自定义", Palette.AccentBright, 0x26);
+                StyleBadge(row.OverrideBadge, "Customized", Palette.AccentBright, 0x26);
             }
             else
             {
-                StyleBadge(row.OverrideBadge, "当前驱动不支持", Palette.TextSecondary, 0x1A);
+                StyleBadge(row.OverrideBadge, "Not supported by driver", Palette.TextSecondary, 0x1A);
                 row.OverrideBadge.Visibility = Visibility.Visible;
                 row.Updating = true;
                 row.Combo.SelectedIndex = -1;
                 row.Updating = false;
                 row.Combo.IsEnabled = false;
-                row.Combo.PlaceholderText = Loc.T("不支持");
+                row.Combo.PlaceholderText = Loc.T("Not supported");
             }
         }
     }
@@ -457,9 +457,9 @@ public sealed class SettingsPage : UserControl
 
         if (_mode == "global")
         {
-            _selectedTitle.Text = Loc.T("全局设置");
-            _selectedSubtitle.Text = Loc.T("对所有程序生效  ·  未自定义的选项使用 NVIDIA 驱动默认值");
-            _selectedBadgeHost.Child = Ui.Badge("全局", Palette.AccentBright);
+            _selectedTitle.Text = Loc.T("Global Settings");
+            _selectedSubtitle.Text = Loc.T("Applies to all programs  ·  unmodified options use NVIDIA driver defaults");
+            _selectedBadgeHost.Child = Ui.Badge("Global", Palette.AccentBright);
             _deleteButton.SetVisible(false);
             return;
         }
@@ -471,14 +471,14 @@ public sealed class SettingsPage : UserControl
             if (_selectedProfile != null)
             {
                 _selectedTitle.Text = _selectedProfile;
-                _selectedSubtitle.Text = Loc.T("正在读取配置信息…");
-                _selectedBadgeHost.Child = Ui.Badge("程序", Palette.Blue);
+                _selectedSubtitle.Text = Loc.T("Loading profile…");
+                _selectedBadgeHost.Child = Ui.Badge("Program", Palette.Blue);
             }
             return;
         }
         _selectedTitle.Text = p.Name;
         _selectedSubtitle.Text = p.Subtitle;
-        _selectedBadgeHost.Child = p.IsPredefined ? Ui.Badge("NVIDIA 预设", Palette.Blue) : Ui.Badge("自定义配置", Palette.AccentBright);
+        _selectedBadgeHost.Child = p.IsPredefined ? Ui.Badge("NVIDIA Preset", Palette.Blue) : Ui.Badge("Custom profile", Palette.AccentBright);
     }
 
     private void EnsureProfiles()
@@ -487,7 +487,7 @@ public sealed class SettingsPage : UserControl
         _loadingProfiles = true;
         _profilesError = null;
         _profilesLoading.SetVisible(true);
-        _profilesLoading.Text = Loc.T("正在读取 NVIDIA 程序配置…");
+        _profilesLoading.Text = Loc.T("Loading NVIDIA program profiles…");
         _ = LoadProfilesCoreAsync();
     }
 
@@ -520,7 +520,7 @@ public sealed class SettingsPage : UserControl
         {
             if (_profilesError != null)
             {
-                _profilesLoading.Text = Loc.F("读取程序配置失败：{0}", _profilesError);
+                _profilesLoading.Text = Loc.F("Failed to load program profiles: {0}", _profilesError);
                 _profilesLoading.SetVisible(true);
             }
             return;
@@ -549,25 +549,25 @@ public sealed class SettingsPage : UserControl
 
         if (matches.Count == 0)
         {
-            var none = Ui.T("没有找到匹配的程序配置", 12.5, Palette.TextSecondary);
+            var none = Ui.T("No matching program profiles", 12.5, Palette.TextSecondary);
             none.Margin = new Thickness(8, 10, 8, 10);
             _profileResults.Children.Add(none);
-            _profilesFooter.Text = Loc.T("可以点击右上角“添加程序”为新的 .exe 创建配置");
+            _profilesFooter.Text = Loc.T("Use Add Program in the top-right to create a profile for a new .exe");
         }
         else if (matches.Count > limit)
         {
-            _profilesFooter.Text = Loc.F("匹配 {0} 项，当前显示前 {1} 项 — 输入关键词可缩小范围", matches.Count, limit);
+            _profilesFooter.Text = Loc.F("{0} matches, showing the first {1} — type to narrow the list", matches.Count, limit);
         }
         else
         {
-            _profilesFooter.Text = Loc.F("共 {0} 个配置（自定义配置优先显示）", matches.Count);
+            _profilesFooter.Text = Loc.F("{0} profiles (custom profiles first)", matches.Count);
         }
     }
 
     private Button BuildProfileButton(DrsProfileInfo p)
     {
         bool selected = _mode == "program" && _selectedProfile == p.Name;
-        var tile = Ui.IconTile(p.IsPredefined ? "预设" : "自定", p.IsPredefined ? Palette.Blue : Palette.AccentBright, 34, 34, 9.5);
+        var tile = Ui.IconTile(p.IsPredefined ? "Preset" : "Custom", p.IsPredefined ? Palette.Blue : Palette.AccentBright, 34, 34, 9.5);
         var texts = Ui.V(1);
         texts.Children.Add(Ui.T(p.Name, 13, Palette.TextPrimary, FontWeights.SemiBold, false));
         texts.Children.Add(Ui.T(p.Subtitle, 11.5, Palette.TextTertiary, false));
@@ -623,7 +623,7 @@ public sealed class SettingsPage : UserControl
         }
         catch (Exception ex)
         {
-            if (token == _activeToken) ShowToast(Loc.F("读取 3D 设置失败：{0}", ex.Message), true);
+            if (token == _activeToken) ShowToast(Loc.F("Failed to read 3D settings: {0}", ex.Message), true);
         }
         finally
         {
@@ -645,7 +645,7 @@ public sealed class SettingsPage : UserControl
                 row.Updating = true;
                 row.Combo.SelectedIndex = -1;
                 row.Updating = false;
-                StyleBadge(row.OverrideBadge, "当前驱动不支持", Palette.TextSecondary, 0x1A);
+                StyleBadge(row.OverrideBadge, "Not supported by driver", Palette.TextSecondary, 0x1A);
                 row.OverrideBadge.Visibility = Visibility.Visible;
                 continue;
             }
@@ -654,7 +654,7 @@ public sealed class SettingsPage : UserControl
             int idx = row.Options.FindIndex(o => o.Value == value);
             if (idx < 0)
             {
-                var custom = new DrsOption(Loc.F("当前值 (0x{0:X})", value), value);
+                var custom = new DrsOption(Loc.F("Current value (0x{0:X})", value), value);
                 row.Options.Add(custom);
                 row.Combo.Items.Add(new ComboBoxItem { Content = custom.Label, Tag = custom.Value });
                 idx = row.Options.Count - 1;
@@ -684,12 +684,12 @@ public sealed class SettingsPage : UserControl
             if (token == _activeToken)
             {
                 row.OverrideBadge.Visibility = opt.Value == row.Def.DefaultValue ? Visibility.Collapsed : Visibility.Visible;
-                ShowToast(Loc.F("已保存：{0} → {1}", Loc.T(row.Def.Name), Loc.T(opt.Label)));
+                ShowToast(Loc.F("Saved: {0} → {1}", Loc.T(row.Def.Name), Loc.T(opt.Label)));
             }
         }
         catch (Exception ex)
         {
-            ShowToast(Loc.F("保存失败：{0}（可尝试以管理员身份运行）", ex.Message), true);
+            ShowToast(Loc.F("Save failed: {0} (try running as administrator)", ex.Message), true);
             if (token == _activeToken) _ = LoadSettingsAsync(profile);
         }
         finally
@@ -707,11 +707,11 @@ public sealed class SettingsPage : UserControl
         {
             await NvDrs.ResetProfileAsync(profile);
             await LoadSettingsAsync(profile);
-            ShowToast(_mode == "global" ? Loc.T("已恢复全局 3D 设置默认值") : Loc.F("已重置“{0}”的 NV Panel 设置", profile));
+            ShowToast(_mode == "global" ? Loc.T("Global 3D settings restored to defaults") : Loc.F("Reset NV Panel settings for “{0}”", profile));
         }
         catch (Exception ex)
         {
-            ShowToast(Loc.F("重置失败：{0}", ex.Message), true);
+            ShowToast(Loc.F("Reset failed: {0}", ex.Message), true);
             _resetButton.IsEnabled = true;
         }
     }
@@ -756,7 +756,7 @@ public sealed class SettingsPage : UserControl
                 RenderProfiles();
                 UpdateSelectedBar();
                 await LoadSettingsAsync(existing.Name);
-                ShowToast(Loc.F("已找到现有配置：{0}", existing.Name));
+                ShowToast(Loc.F("Found existing profile: {0}", existing.Name));
                 return;
             }
 
@@ -778,11 +778,11 @@ public sealed class SettingsPage : UserControl
             RenderProfiles();
             UpdateSelectedBar();
             await LoadSettingsAsync(name);
-            ShowToast(Loc.F("已创建程序配置：{0}", name));
+            ShowToast(Loc.F("Created program profile: {0}", name));
         }
         catch (Exception ex)
         {
-            ShowToast(Loc.F("添加程序失败：{0}", ex.Message), true);
+            ShowToast(Loc.F("Failed to add program: {0}", ex.Message), true);
         }
         finally
         {
@@ -798,10 +798,10 @@ public sealed class SettingsPage : UserControl
 
         var dialog = new ContentDialog
         {
-            Title = Loc.T("删除程序配置？"),
-            Content = Loc.F("将删除“{0}”及其所有自定义 3D 设置。NVIDIA 驱动自带的其他预设配置不受影响。", profile.Name),
-            PrimaryButtonText = Loc.T("删除"),
-            CloseButtonText = Loc.T("取消"),
+            Title = Loc.T("Delete program profile?"),
+            Content = Loc.F("This deletes “{0}” and all of its custom 3D settings. Other NVIDIA preset profiles are not affected.", profile.Name),
+            PrimaryButtonText = Loc.T("Delete"),
+            CloseButtonText = Loc.T("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
@@ -814,11 +814,11 @@ public sealed class SettingsPage : UserControl
             _selectedProfile = null;
             RenderProfiles();
             ShowNoSelection();
-            ShowToast(Loc.F("已删除配置：{0}", profile.Name));
+            ShowToast(Loc.F("Deleted profile: {0}", profile.Name));
         }
         catch (Exception ex)
         {
-            ShowToast(Loc.F("删除失败：{0}", ex.Message), true);
+            ShowToast(Loc.F("Delete failed: {0}", ex.Message), true);
         }
     }
 

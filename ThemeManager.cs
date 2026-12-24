@@ -187,7 +187,7 @@ public static class ThemeManager
             Set(Palette.ToastBackground, Palette.C("#161D14"));
         }
 
-        // 彩色配置 keeps the blue / amber / purple category colours; selecting any single colour
+        // Colorful palette keeps the blue / amber / purple category colours; selecting any single colour
         // (including NVIDIA green) makes the whole UI monochrome in that colour.
         if (!colorful)
         {

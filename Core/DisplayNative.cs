@@ -94,8 +94,8 @@ public static class DisplayNative
 
     private static void ReadDeviceNames(out string adapter, out string monitor, out string deviceName)
     {
-        adapter = "NVIDIA 显示适配器";
-        monitor = "内置显示器";
+        adapter = "NVIDIA display adapter";
+        monitor = "Internal display";
         deviceName = "";
 
         try
@@ -162,7 +162,7 @@ public static class DisplayNative
     public static DisplayChangeResult Apply(int width, int height, int refreshRate)
     {
         if (!TryGetCurrent(out var dm))
-            return new DisplayChangeResult(false, Loc.T("无法读取当前显示模式"));
+            return new DisplayChangeResult(false, Loc.T("Unable to read the current display mode"));
 
         dm.dmPelsWidth = (uint)width;
         dm.dmPelsHeight = (uint)height;
@@ -176,20 +176,20 @@ public static class DisplayNative
         int result = ChangeDisplaySettingsExW(null, ref dm, IntPtr.Zero, CdsUpdateregistry, IntPtr.Zero);
         if (result != 0) return new DisplayChangeResult(false, Describe(result));
 
-        return new DisplayChangeResult(true, Loc.F("已切换到 {0} × {1} @ {2} Hz", width, height, refreshRate));
+        return new DisplayChangeResult(true, Loc.F("Switched to {0} × {1} @ {2} Hz", width, height, refreshRate));
     }
 
     private static string Describe(int code) => code switch
     {
-        0 => Loc.T("成功"),
-        1 => Loc.T("需要重启计算机才能生效"),
-        -1 => Loc.T("显示模式更改失败，驱动拒绝了该模式"),
-        -2 => Loc.T("显卡不支持该显示模式"),
-        -3 => Loc.T("无法写入显示设置"),
-        -4 => Loc.T("无效的显示标志"),
-        -5 => Loc.T("无效的显示参数"),
-        -6 => Loc.T("无法更新注册表中的显示设置"),
-        -7 => Loc.T("显示模式验证失败"),
-        _ => Loc.F("显示模式更改失败（代码 {0}）", code),
+        0 => Loc.T("Success"),
+        1 => Loc.T("A restart is required"),
+        -1 => Loc.T("Display mode change failed: the driver rejected this mode"),
+        -2 => Loc.T("The GPU does not support this display mode"),
+        -3 => Loc.T("Unable to write display settings"),
+        -4 => Loc.T("Invalid display flags"),
+        -5 => Loc.T("Invalid display parameters"),
+        -6 => Loc.T("Unable to update display settings in the registry"),
+        -7 => Loc.T("Display mode validation failed"),
+        _ => Loc.F("Display mode change failed (code {0})", code),
     };
 }

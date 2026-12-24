@@ -35,39 +35,39 @@ public sealed class PanelSettingsPage : UserControl
             AppSettings.UpdatesSettingChanged -= OnUpdatesSettingChanged;
             AppSettings.MiniMonitorChanged -= OnMiniMonitorSettingChanged;
         };
-        page.Children.Add(Ui.PageHeader("面板设置", "自定义主题与配色、界面语言、显示的页面与概览组件，修改会立即生效并自动保存", Ui.Badge("v" + AppVersion.Display, Palette.AccentBright)));
+        page.Children.Add(Ui.PageHeader("Panel Settings", "Customize theme, palette, language, visible pages and Overview components. Changes apply immediately and are saved automatically.", Ui.Badge("v" + AppVersion.Display, Palette.AccentBright)));
 
         // ---------- appearance: theme + accent colour ----------
         page.Children.Add(BuildAppearanceCard(cfg));
 
         // ---------- language ----------
         var langStack = Ui.V(0);
-        langStack.Children.Add(SectionHead("LANG", Palette.AccentBright, "界面语言", "选择界面显示语言"));
-        langStack.Children.Add(Ui.T("更改后界面会立即重建并应用新语言，布局会随文字长度自动调整。", 12, Palette.TextTertiary));
+        langStack.Children.Add(SectionHead("LANG", Palette.AccentBright, "Language", "Choose the display language"));
+        langStack.Children.Add(Ui.T("The UI rebuilds immediately in the selected language; layouts adapt to text length automatically.", 12, Palette.TextTertiary));
         var langRow = Ui.H(12);
         langRow.Margin = new Thickness(0, 14, 0, 0);
-        langRow.Children.Add(LanguageButton("zh-CN", Loc.T("简体中文"), Loc.T("中文（简体）"), cfg.Language == "zh-CN"));
+        langRow.Children.Add(LanguageButton("zh-CN", Loc.T("Chinese (Simplified)"), Loc.T("Simplified Chinese (zh-CN)"), cfg.Language == "zh-CN"));
         langRow.Children.Add(LanguageButton("en-US", "English", Loc.T("English (United States)"), cfg.Language == "en-US"));
         langStack.Children.Add(langRow);
         page.Children.Add(Ui.Card(langStack, new Thickness(20, 16, 20, 18)));
 
         // ---------- visible pages ----------
         var pagesStack = Ui.V(0);
-        pagesStack.Children.Add(SectionHead("PAGE", Palette.Blue, "显示的页面", "选择在侧边栏中显示的页面；概览和面板设置始终显示。"));
+        pagesStack.Children.Add(SectionHead("PAGE", Palette.Blue, "Visible Pages", "Choose which pages appear in the sidebar. Overview and Panel Settings are always shown."));
         pagesStack.Children.Add(Ui.Divider(8, 0));
-        pagesStack.Children.Add(ToggleRow("ShowDisplayPage", "DISP", "显示页面", "分辨率、刷新率与数字振动", cfg.ShowDisplayPage, false));
-        pagesStack.Children.Add(ToggleRow("Show3DPage", "3D", "3D 设置页面", "全局与按程序的 DRS 设置", cfg.Show3DPage, false));
-        pagesStack.Children.Add(ToggleRow("ShowFanPage", "FAN", "风扇页面", "风扇转速与手动控制", cfg.ShowFanPage, false));
-        pagesStack.Children.Add(ToggleRow("ShowDriverPage", "INFO", "驱动程序页面", "硬件信息与 NVAPI 能力检测", cfg.ShowDriverPage, true));
+        pagesStack.Children.Add(ToggleRow("ShowDisplayPage", "DISP", "Display page", "Resolution, refresh rate and Digital Vibrance", cfg.ShowDisplayPage, false));
+        pagesStack.Children.Add(ToggleRow("Show3DPage", "3D", "3D Settings page", "Global and per-program DRS settings", cfg.Show3DPage, false));
+        pagesStack.Children.Add(ToggleRow("ShowFanPage", "FAN", "Fan page", "Fan speed and manual control", cfg.ShowFanPage, false));
+        pagesStack.Children.Add(ToggleRow("ShowDriverPage", "INFO", "Driver page", "Hardware info and NVAPI capabilities", cfg.ShowDriverPage, true));
         page.Children.Add(Ui.Card(pagesStack, new Thickness(20, 16, 20, 6)));
 
         // ---------- overview components ----------
         var overviewStack = Ui.V(0);
-        overviewStack.Children.Add(SectionHead("HOME", Palette.Purple, "概览页组件", "选择概览页中显示的内容。"));
+        overviewStack.Children.Add(SectionHead("HOME", Palette.Purple, "Overview Components", "Choose which sections appear on Overview."));
         overviewStack.Children.Add(Ui.Divider(8, 0));
-        overviewStack.Children.Add(ToggleRow("ShowOverviewStats", "GPU", "统计卡片", "GPU 占用、显存、核心与显存频率", cfg.ShowOverviewStats, false));
-        overviewStack.Children.Add(ToggleRow("ShowDisplayCard", "16:9", "当前显示卡片", "当前分辨率、刷新率与数字振动", cfg.ShowDisplayCard, false));
-        overviewStack.Children.Add(ToggleRow("ShowQuickActions", "⚡", "快捷操作卡片", "调整 3D 设置、恢复默认等快捷入口", cfg.ShowQuickActions, true));
+        overviewStack.Children.Add(ToggleRow("ShowOverviewStats", "GPU", "Stat cards", "GPU usage, VRAM, core and memory clocks", cfg.ShowOverviewStats, false));
+        overviewStack.Children.Add(ToggleRow("ShowDisplayCard", "16:9", "Current Display card", "Current resolution, refresh rate and Digital Vibrance", cfg.ShowDisplayCard, false));
+        overviewStack.Children.Add(ToggleRow("ShowQuickActions", "⚡", "Quick Actions card", "Shortcuts such as 3D settings and reset defaults", cfg.ShowQuickActions, true));
         page.Children.Add(Ui.Card(overviewStack, new Thickness(20, 16, 20, 6)));
 
         // ---------- monitoring speed + elevation ----------
@@ -81,7 +81,7 @@ public sealed class PanelSettingsPage : UserControl
 
         // ---------- data / reset ----------
         var dataStack = Ui.V(0);
-        dataStack.Children.Add(SectionHead("CFG", Palette.Amber, "数据与恢复", "设置保存在当前用户目录："));
+        dataStack.Children.Add(SectionHead("CFG", Palette.Amber, "Data & Reset", "Settings are stored in the current user profile:"));
         var pathText = new TextBlock
         {
             Text = AppSettings.SettingsFilePath,
@@ -93,12 +93,12 @@ public sealed class PanelSettingsPage : UserControl
             Margin = new Thickness(0, 2, 0, 10),
         };
         dataStack.Children.Add(pathText);
-        dataStack.Children.Add(Ui.T("外观与语言设置会立即保存；3D 设置和数字振动不在此文件中，它们由 NVIDIA 驱动保存。", 12, Palette.TextTertiary));
-        var resetBtn = Ui.GhostButton("恢复默认设置", "\uE777");
+        dataStack.Children.Add(Ui.T("Appearance and language preferences are saved immediately. 3D settings and Digital Vibrance are not in this file; they are stored by the NVIDIA driver.", 12, Palette.TextTertiary));
+        var resetBtn = Ui.GhostButton("Restore Defaults", "\uE777");
         resetBtn.Margin = new Thickness(0, 14, 0, 0);
         resetBtn.Click += (_, _) => AppSettings.ResetToDefaults();
         dataStack.Children.Add(resetBtn);
-        var resetNote = Ui.T("将语言恢复为英语（默认）、默认深色主题、彩色配置（NVIDIA 绿）、正常采样速度（1s/次），并重新显示所有页面与概览组件。", 12, Palette.TextTertiary);
+        var resetNote = Ui.T("Restores English (default), the default dark theme with the Colorful palette (NVIDIA green), normal sampling speed (1 s), and makes all pages and Overview components visible again.", 12, Palette.TextTertiary);
         resetNote.Margin = new Thickness(0, 8, 0, 0);
         dataStack.Children.Add(resetNote);
         page.Children.Add(Ui.Card(dataStack, new Thickness(20, 16, 20, 18)));
@@ -108,7 +108,7 @@ public sealed class PanelSettingsPage : UserControl
 
     private static readonly (string Key, string Label)[] SpeedOptions =
     {
-        ("slow", "慢速（2s/次）"), ("normal", "正常（1s/次）"), ("fast", "快速（0.5s/次）"),
+        ("slow", "Slow (2 s)"), ("normal", "Normal (1 s)"), ("fast", "Fast (0.5 s)"),
     };
 
     private readonly Dictionary<string, Button> _speedButtons = new();
@@ -124,44 +124,44 @@ public sealed class PanelSettingsPage : UserControl
 
     private static readonly (string Hex, string Name)[] AccentPresets =
     {
-        ("#76B900", "NVIDIA 绿"), ("#3B82F6", "蓝色"), ("#8B5CF6", "紫色"), ("#EC4899", "粉色"),
-        ("#EF4444", "红色"), ("#F97316", "橙色"), ("#14B8A6", "青色"), ("#64748B", "石板灰"),
+        ("#76B900", "NVIDIA Green"), ("#3B82F6", "Blue"), ("#8B5CF6", "Purple"), ("#EC4899", "Pink"),
+        ("#EF4444", "Red"), ("#F97316", "Orange"), ("#14B8A6", "Teal"), ("#64748B", "Slate"),
     };
 
     private Border BuildAppearanceCard(AppSettings cfg)
     {
         var stack = Ui.V(0);
-        stack.Children.Add(SectionHead("THEME", Palette.AccentBright, "主题与颜色", "选择浅色/深色模式，并用预设色块或色环自定义主题色。"));
+        stack.Children.Add(SectionHead("THEME", Palette.AccentBright, "Theme & Color", "Choose light or dark mode, and customize the accent color with presets or the color wheel."));
 
         // Auto / Light / Dark
         var modeRow = Ui.H(10);
         modeRow.Margin = new Thickness(0, 14, 0, 0);
-        modeRow.Children.Add(ThemeModeButton("auto", "自动", cfg.ThemeMode == "auto"));
-        modeRow.Children.Add(ThemeModeButton("light", "浅色", cfg.ThemeMode == "light"));
-        modeRow.Children.Add(ThemeModeButton("dark", "深色", cfg.ThemeMode == "dark"));
+        modeRow.Children.Add(ThemeModeButton("auto", "Auto", cfg.ThemeMode == "auto"));
+        modeRow.Children.Add(ThemeModeButton("light", "Light", cfg.ThemeMode == "light"));
+        modeRow.Children.Add(ThemeModeButton("dark", "Dark", cfg.ThemeMode == "dark"));
         stack.Children.Add(modeRow);
-        var modeNote = Ui.T("自动：跟随 Windows 的浅色 / 深色设置；切换后立即生效。", 11.5, Palette.TextTertiary);
+        var modeNote = Ui.T("Auto follows the Windows light/dark setting; changes apply immediately.", 11.5, Palette.TextTertiary);
         modeNote.Margin = new Thickness(0, 8, 0, 0);
         stack.Children.Add(modeNote);
 
         stack.Children.Add(Ui.Divider(12, 10));
 
         // Colourful palette + accent presets
-        stack.Children.Add(Ui.T("主题色与配色", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
-        stack.Children.Add(Ui.T("“彩色配置”保留蓝 / 橙 / 紫等分类色；选择任意颜色（包括 NVIDIA 绿）则整个界面统一使用该颜色。", 11.5, Palette.TextTertiary));
+        stack.Children.Add(Ui.T("Accent & Palette", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
+        stack.Children.Add(Ui.T("“Colorful” keeps the blue / amber / purple category colours; choosing any colour (including NVIDIA green) makes the entire UI monochrome in that colour.", 11.5, Palette.TextTertiary));
 
         var swatchRow = Ui.H(10);
         swatchRow.Margin = new Thickness(0, 12, 0, 0);
         swatchRow.Children.Add(ColorfulButton(cfg));
         string currentHex = cfg.AccentColor.ToUpperInvariant();
-        string currentName = Loc.T("自定义");
+        string currentName = Loc.T("Custom");
         foreach (var preset in AccentPresets)
         {
             bool selected = !cfg.ColorfulPalette && string.Equals(preset.Hex, currentHex, StringComparison.OrdinalIgnoreCase);
             if (selected) currentName = Loc.T(preset.Name);
             swatchRow.Children.Add(ColorSwatch(preset.Hex, preset.Name, selected));
         }
-        var customBtn = Ui.GhostButton("自定义颜色…", "\uE790");
+        var customBtn = Ui.GhostButton("Custom color…", "\uE790");
         customBtn.Height = 34;
         customBtn.Padding = new Thickness(12, 0, 12, 0);
         customBtn.Margin = new Thickness(6, 0, 0, 0);
@@ -172,8 +172,8 @@ public sealed class PanelSettingsPage : UserControl
         stack.Children.Add(swatchRow);
 
         var currentText = Ui.T(cfg.ColorfulPalette
-            ? Loc.T("当前配色：彩色配置（蓝 / 橙 / 紫分类色 + NVIDIA 绿）")
-            : Loc.F("当前主题色：{0}（{1}，单色）", currentHex, currentName), 11.5, Palette.TextTertiary);
+            ? Loc.T("Current palette: Colorful (blue / amber / purple categories + NVIDIA green)")
+            : Loc.F("Current accent: {0} ({1}, monochrome)", currentHex, currentName), 11.5, Palette.TextTertiary);
         currentText.Margin = new Thickness(0, 10, 0, 0);
         stack.Children.Add(currentText);
 
@@ -194,7 +194,7 @@ public sealed class PanelSettingsPage : UserControl
                 VerticalAlignment = VerticalAlignment.Center,
             });
         }
-        content.Children.Add(Ui.T("彩色配置", 12.5, selected ? Palette.AccentBright : Palette.TextPrimary, FontWeights.SemiBold, false));
+        content.Children.Add(Ui.T("Colorful", 12.5, selected ? Palette.AccentBright : Palette.TextPrimary, FontWeights.SemiBold, false));
         // Keep the check slot reserved even when unselected so the button width and label position never move.
         var colorCheck = Ui.Icon("\uE73E", 12, Palette.AccentBright);
         colorCheck.Opacity = selected ? 1 : 0;
@@ -213,7 +213,7 @@ public sealed class PanelSettingsPage : UserControl
             BorderThickness = new Thickness(1),
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(btn, "ColorMode_colorful");
-        ToolTipService.SetToolTip(btn, Loc.T("保留蓝 / 橙 / 紫分类色（当前默认外观）"));
+        ToolTipService.SetToolTip(btn, Loc.T("Keeps the blue / amber / purple category colours (current default look)"));
         btn.Click += (_, _) => AppSettings.SetColorfulPalette();
         return btn;
     }
@@ -261,13 +261,13 @@ public sealed class PanelSettingsPage : UserControl
     private Border BuildUpdatesCard(AppSettings cfg)
     {
         var stack = Ui.V(0);
-        stack.Children.Add(SectionHead("UPDATE", Palette.Blue, "更新", "从 GitHub 仓库检查新版本；可忽略单个版本或禁止自动检查。"));
+        stack.Children.Add(SectionHead("UPDATE", Palette.Blue, "Updates", "Check the GitHub repository for new versions; ignore a version or disable automatic checks."));
         stack.Children.Add(Ui.Divider(10, 10));
 
         // Auto update check toggle
         var autoTexts = Ui.V(2);
-        autoTexts.Children.Add(Ui.T("自动检查更新", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
-        autoTexts.Children.Add(Ui.T("启动后在后台检查 GitHub 仓库的新版本并提示。", 11.5, Palette.TextTertiary));
+        autoTexts.Children.Add(Ui.T("Check for updates automatically", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
+        autoTexts.Children.Add(Ui.T("Checks GitHub for a newer release after launch and notifies you.", 11.5, Palette.TextTertiary));
         var autoToggle = new ToggleSwitch
         {
             IsOn = !cfg.UpdatesDisabled,
@@ -290,8 +290,8 @@ public sealed class PanelSettingsPage : UserControl
 
         // Mini monitor toggle
         var miniTexts = Ui.V(2);
-        miniTexts.Children.Add(Ui.T("显示迷你监控条", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
-        miniTexts.Children.Add(Ui.T("在桌面显示置顶的温度 / GPU / 显存迷你监控条，可拖动、置顶或隐藏。", 11.5, Palette.TextTertiary));
+        miniTexts.Children.Add(Ui.T("Show mini monitor", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
+        miniTexts.Children.Add(Ui.T("Shows a compact always-on-top temperature / GPU / VRAM bar on the desktop; drag it, pin it or hide it.", 11.5, Palette.TextTertiary));
         var miniToggle = new ToggleSwitch
         {
             IsOn = cfg.ShowMiniMonitor,
@@ -314,8 +314,8 @@ public sealed class PanelSettingsPage : UserControl
 
         // Startup tray toggle
         var startTexts = Ui.V(2);
-        startTexts.Children.Add(Ui.T("开机托盘自启", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
-        startTexts.Children.Add(Ui.T("登录 Windows 后在系统托盘后台启动 NV Panel，不弹出桌面窗口。", 11.5, Palette.TextTertiary));
+        startTexts.Children.Add(Ui.T("Launch at startup in system tray", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
+        startTexts.Children.Add(Ui.T("Starts NV Panel hidden in the system tray after you sign in to Windows, without showing the desktop window.", 11.5, Palette.TextTertiary));
         var startToggle = new ToggleSwitch
         {
             IsOn = StartupManager.IsEnabled(),
@@ -332,8 +332,8 @@ public sealed class PanelSettingsPage : UserControl
         stack.Children.Add(Ui.Divider(12, 10));
 
         // Update channel (Stable / Preview)
-        stack.Children.Add(Ui.T("更新通道", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
-        var channelNote = Ui.T("稳定版：只接收正式版本；预览版：包含 Pre-release 测试版本。", 11.5, Palette.TextTertiary);
+        stack.Children.Add(Ui.T("Update channel", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
+        var channelNote = Ui.T("Stable receives final releases only; Preview also includes pre-release builds.", 11.5, Palette.TextTertiary);
         channelNote.Margin = new Thickness(0, 2, 0, 0);
         stack.Children.Add(channelNote);
         var channelRow = Ui.H(10);
@@ -349,21 +349,21 @@ public sealed class PanelSettingsPage : UserControl
 
         // Check now + install from file + ignored version
         var checkRow = Ui.H(10);
-        var checkBtn = Ui.PrimaryButton("立即检查更新", "\uE72C");
+        var checkBtn = Ui.PrimaryButton("Check now", "\uE72C");
         checkBtn.Height = 36;
         checkBtn.Padding = new Thickness(14, 0, 14, 0);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(checkBtn, "CheckUpdatesButton");
         checkBtn.Click += async (_, _) => await UpdateUI.CheckAsync(XamlRoot, true);
         checkRow.Children.Add(checkBtn);
 
-        var importBtn = Ui.GhostButton("从文件安装更新包…", "\uE8B5");
+        var importBtn = Ui.GhostButton("Install from file…", "\uE8B5");
         importBtn.Height = 36;
         importBtn.Padding = new Thickness(14, 0, 14, 0);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(importBtn, "InstallFromFileButton");
         importBtn.Click += InstallFromFile_Click;
         checkRow.Children.Add(importBtn);
 
-        var ignored = Ui.T(Loc.F("已忽略版本：v{0}", cfg.IgnoredVersion), 11.5, Palette.TextTertiary, null, false);
+        var ignored = Ui.T(Loc.F("Ignored version: v{0}", cfg.IgnoredVersion), 11.5, Palette.TextTertiary, null, false);
         ignored.VerticalAlignment = VerticalAlignment.Center;
         ignored.Visibility = string.IsNullOrWhiteSpace(cfg.IgnoredVersion) ? Visibility.Collapsed : Visibility.Visible;
         _ignoredVersionText = ignored;
@@ -376,8 +376,8 @@ public sealed class PanelSettingsPage : UserControl
         {
             stack.Children.Add(Ui.Divider(12, 10));
             var rbTexts = Ui.V(2);
-            rbTexts.Children.Add(Ui.T(Loc.F("保留上一版本：v{0}", rollback.Value.Version), 13, Palette.TextPrimary, FontWeights.SemiBold, false));
-            rbTexts.Children.Add(Ui.T("将恢复到之前保留的 v{0}，当前版本会被替换，用户设置不会改变。", 11.5, Palette.TextTertiary));
+            rbTexts.Children.Add(Ui.T(Loc.F("Previous version kept: v{0}", rollback.Value.Version), 13, Palette.TextPrimary, FontWeights.SemiBold, false));
+            rbTexts.Children.Add(Ui.T("This restores the kept v{0} over the current version. Your settings are kept.", 11.5, Palette.TextTertiary));
             var rbBtn = new Button
             {
                 Content = new StackPanel
@@ -387,7 +387,7 @@ public sealed class PanelSettingsPage : UserControl
                     Children =
                     {
                         Ui.Icon("\uE777", 12, Palette.TextPrimary),
-                        Ui.T(Loc.F("回滚到 v{0}", rollback.Value.Version), 12.5, Palette.TextPrimary, FontWeights.SemiBold, false),
+                        Ui.T(Loc.F("Roll back to v{0}", rollback.Value.Version), 12.5, Palette.TextPrimary, FontWeights.SemiBold, false),
                     },
                 },
                 Height = 36,
@@ -441,7 +441,7 @@ public sealed class PanelSettingsPage : UserControl
         {
             if (btn == null) continue;
             bool selected = key == current;
-            string label = key == "stable" ? Loc.T("稳定版") : Loc.T("预览版（含 Pre-release）");
+            string label = key == "stable" ? Loc.T("Stable") : Loc.T("Preview (including pre-releases)");
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             content.Children.Add(Ui.T(label, 13, selected ? Palette.AccentBright : Palette.TextPrimary, FontWeights.SemiBold, false));
             var check = Ui.Icon("\uE73E", 12, Palette.AccentBright);
@@ -467,7 +467,7 @@ public sealed class PanelSettingsPage : UserControl
             if (_ignoredVersionText != null)
             {
                 string v = AppSettings.Current.IgnoredVersion;
-                _ignoredVersionText.Text = Loc.F("已忽略版本：v{0}", v);
+                _ignoredVersionText.Text = Loc.F("Ignored version: v{0}", v);
                 _ignoredVersionText.Visibility = string.IsNullOrWhiteSpace(v) ? Visibility.Collapsed : Visibility.Visible;
             }
         });
@@ -508,28 +508,28 @@ public sealed class PanelSettingsPage : UserControl
             string shaNote;
             if (published == null)
             {
-                shaNote = Loc.T("（未找到发布页校验文件，仅显示本地 SHA256）");
+                shaNote = Loc.T(" (release checksum file not found; showing local SHA256 only)");
             }
             else if (!string.Equals(published, sha, StringComparison.OrdinalIgnoreCase))
             {
                 try { File.Delete(zipPath); } catch { }
-                ShowUpdatesInfo(Loc.T("离线更新包 SHA256 与发布页不一致，已取消。"), InfoBarSeverity.Error);
+                ShowUpdatesInfo(Loc.T("Offline update package SHA256 does not match the published checksum; cancelled."), InfoBarSeverity.Error);
                 return;
             }
             else
             {
-                shaNote = Loc.T("（与发布页 SHA256SUMS.txt 一致）");
+                shaNote = Loc.T(" (matches published SHA256SUMS.txt)");
             }
             var confirm = new ContentDialog
             {
-                Title = Loc.T("安装离线更新包？"),
+                Title = Loc.T("Install offline update package?"),
                 Content = new TextBlock
                 {
-                    Text = Loc.F("将从文件安装 v{0}（SHA256：{1}{2}）。当前版本 v{3} 会先备份，用户设置不会改变。", version, sha, shaNote, UpdateService.CurrentVersionString),
+                    Text = Loc.F("This installs v{0} from file (SHA256: {1}{2}). The current version v{3} will be backed up first; your settings are kept.", version, sha, shaNote, UpdateService.CurrentVersionString),
                     TextWrapping = TextWrapping.Wrap,
                 },
-                PrimaryButtonText = Loc.T("确定"),
-                CloseButtonText = Loc.T("取消"),
+                PrimaryButtonText = Loc.T("OK"),
+                CloseButtonText = Loc.T("Cancel"),
                 DefaultButton = ContentDialogButton.Close,
                 XamlRoot = XamlRoot,
             };
@@ -545,7 +545,7 @@ public sealed class PanelSettingsPage : UserControl
         }
         catch (Exception ex)
         {
-            ShowUpdatesInfo(Loc.F("无法读取更新包：{0}", ex.Message), InfoBarSeverity.Error);
+            ShowUpdatesInfo(Loc.F("Could not read the update package: {0}", ex.Message), InfoBarSeverity.Error);
         }
     }
 
@@ -554,19 +554,19 @@ public sealed class PanelSettingsPage : UserControl
         var info = UpdateService.GetRollbackInfo();
         if (info == null)
         {
-            ShowUpdatesInfo(Loc.T("找不到所选文件。"), InfoBarSeverity.Warning);
+            ShowUpdatesInfo(Loc.T("The selected file was not found."), InfoBarSeverity.Warning);
             return;
         }
         var confirm = new ContentDialog
         {
-            Title = Loc.F("回滚到 v{0}？", info.Value.Version),
+            Title = Loc.F("Roll back to v{0}?", info.Value.Version),
             Content = new TextBlock
             {
-                Text = Loc.F("将恢复到之前保留的 v{0}，当前版本会被替换，用户设置不会改变。", info.Value.Version),
+                Text = Loc.F("This restores the kept v{0} over the current version. Your settings are kept.", info.Value.Version),
                 TextWrapping = TextWrapping.Wrap,
             },
-            PrimaryButtonText = Loc.F("回滚到 v{0}", info.Value.Version),
-            CloseButtonText = Loc.T("取消"),
+            PrimaryButtonText = Loc.F("Roll back to v{0}", info.Value.Version),
+            CloseButtonText = Loc.T("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
@@ -579,18 +579,18 @@ public sealed class PanelSettingsPage : UserControl
         }
         catch (Exception ex)
         {
-            ShowUpdatesInfo(Loc.F("更新失败：{0}", ex.Message), InfoBarSeverity.Error);
+            ShowUpdatesInfo(Loc.F("Update failed: {0}", ex.Message), InfoBarSeverity.Error);
         }
     }
 
     private Border BuildAdvancedGateCard(AppSettings cfg)
     {
         var stack = Ui.V(0);
-        stack.Children.Add(SectionHead("ADMIN", Palette.Amber, "高级菜单（实验性）", "仅管理员权限下可见；关闭后“高级控制”入口与相关风扇接管会立即停止并恢复默认。"));
+        stack.Children.Add(SectionHead("ADMIN", Palette.Amber, "Advanced menu (experimental)", "Visible only with administrator rights; turning it off immediately hides Advanced Controls and restores default fan control."));
         stack.Children.Add(Ui.Divider(10, 10));
         var texts = Ui.V(2);
-        texts.Children.Add(Ui.T("启用高级控制", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
-        texts.Children.Add(Ui.T("在侧边栏“驱动程序”下方显示“高级控制”：风扇手动/温度曲线，以及核心/显存频率与功耗的只读能力检测。频率/功耗写入将在第二阶段开放。", 11.5, Palette.TextTertiary));
+        texts.Children.Add(Ui.T("Enable Advanced Controls", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
+        texts.Children.Add(Ui.T("Shows Advanced Controls below Driver in the sidebar: manual fan control / fan curve, and read-only capability checks for core/memory clocks and power limits. Clock/power writes arrive in Phase 2.", 11.5, Palette.TextTertiary));
         var toggle = new ToggleSwitch
         {
             IsOn = cfg.AdvancedMenuEnabled,
@@ -616,11 +616,11 @@ public sealed class PanelSettingsPage : UserControl
     private Border BuildMonitoringCard()
     {
         var stack = Ui.V(0);
-        stack.Children.Add(SectionHead("LIVE", Palette.AccentBright, "实时监控与权限", "调整数据采样速度，或以管理员权限重新启动程序。"));
+        stack.Children.Add(SectionHead("LIVE", Palette.AccentBright, "Live Monitoring & Elevation", "Adjust telemetry sampling speed, or restart the app with administrator privileges."));
         stack.Children.Add(Ui.Divider(10, 10));
 
-        stack.Children.Add(Ui.T("采样速度", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
-        var note = Ui.T("控制概览与侧边栏遥测的刷新频率；速度越快越实时，CPU 唤醒也会略多。", 11.5, Palette.TextTertiary);
+        stack.Children.Add(Ui.T("Sampling speed", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
+        var note = Ui.T("Controls how often Overview and sidebar telemetry refresh. Faster is more immediate but wakes the CPU a bit more.", 11.5, Palette.TextTertiary);
         note.Margin = new Thickness(0, 2, 0, 0);
         stack.Children.Add(note);
 
@@ -658,20 +658,20 @@ public sealed class PanelSettingsPage : UserControl
         bool isAdmin = Elevation.IsAdministrator();
         bool optedIn = AppSettings.Current.RunAsAdministrator;
         var texts = Ui.V(2);
-        texts.Children.Add(Ui.T("允许以管理员权限运行", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
-        texts.Children.Add(Ui.T("开启后每次启动都会自动通过 UAC 以管理员权限运行，直到点击“撤销授权”。某些电脑上写入 3D 设置需要管理员权限。", 11.5, Palette.TextTertiary));
+        texts.Children.Add(Ui.T("Allow running as administrator", 13, Palette.TextPrimary, FontWeights.SemiBold, false));
+        texts.Children.Add(Ui.T("When enabled, every launch automatically requests UAC elevation and runs as administrator until you click “Revoke”. Some PCs require administrator rights to write 3D settings.", 11.5, Palette.TextTertiary));
 
         var right = Ui.V(7);
         right.HorizontalAlignment = HorizontalAlignment.Right;
         right.VerticalAlignment = VerticalAlignment.Center;
-        var statusBadge = Ui.Badge(isAdmin ? "当前：管理员权限" : "当前：标准权限", isAdmin ? Palette.AccentBright : Palette.TextSecondary);
+        var statusBadge = Ui.Badge(isAdmin ? "Current: Administrator" : "Current: Standard user", isAdmin ? Palette.AccentBright : Palette.TextSecondary);
         statusBadge.HorizontalAlignment = HorizontalAlignment.Right;
         right.Children.Add(statusBadge);
 
         Button adminBtn;
         if (isAdmin)
         {
-            // Elevated: "撤销授权" turns off auto elevation and relaunches with the standard user token.
+            // Elevated: "Revoke" turns off auto elevation and relaunches with the standard user token.
             adminBtn = new Button
             {
                 Content = Ui.H(7),
@@ -685,12 +685,12 @@ public sealed class PanelSettingsPage : UserControl
             };
             var c = (StackPanel)adminBtn.Content!;
             c.Children.Add(Ui.Icon("\uE7EF", 12, Palette.TextPrimary));
-            c.Children.Add(Ui.T("撤销授权", 12.5, Palette.TextPrimary, FontWeights.SemiBold, false));
+            c.Children.Add(Ui.T("Revoke", 12.5, Palette.TextPrimary, FontWeights.SemiBold, false));
             adminBtn.Click += (_, _) => RevokeAdminAndRestart();
         }
         else
         {
-            adminBtn = Ui.PrimaryButton("提权并重启", "\uE7EF");
+            adminBtn = Ui.PrimaryButton("Elevate & restart", "\uE7EF");
             adminBtn.HorizontalAlignment = HorizontalAlignment.Right;
             adminBtn.Click += (_, _) => ElevateAndRestart();
         }
@@ -707,7 +707,7 @@ public sealed class PanelSettingsPage : UserControl
         grid.Children.Add(right);
         stack.Children.Add(grid);
 
-        var trayNote = Ui.T("最小化或关闭窗口时，NV Panel 会隐藏到系统托盘并继续在后台监控；右键托盘图标可选择“退出”。", 11.5, Palette.TextTertiary);
+        var trayNote = Ui.T("Minimizing or closing the window hides NV Panel in the system tray and keeps monitoring in the background; right-click the tray icon to exit.", 11.5, Palette.TextTertiary);
         trayNote.Margin = new Thickness(0, 12, 0, 0);
         stack.Children.Add(trayNote);
 
@@ -715,7 +715,7 @@ public sealed class PanelSettingsPage : UserControl
         stack.Children.Add(_adminInfo);
         if (optedIn && !isAdmin)
         {
-            ShowAdminInfo(Loc.T("已开启“以管理员权限运行”，但本次未获得管理员权限（可能取消了 UAC）。点击“提权并重启”可重试。"), InfoBarSeverity.Warning);
+            ShowAdminInfo(Loc.T("“Run as administrator” is enabled, but this session is not elevated (UAC may have been cancelled). Click “Elevate & restart” to try again."), InfoBarSeverity.Warning);
         }
 
         return Ui.Card(stack, new Thickness(20, 16, 20, 18));
@@ -750,9 +750,9 @@ public sealed class PanelSettingsPage : UserControl
         }
         AppSettings.SetRunAsAdministrator(false);
         if (cancelled)
-            ShowAdminInfo(Loc.T("已取消管理员授权，程序保持当前权限运行。"), InfoBarSeverity.Warning);
+            ShowAdminInfo(Loc.T("Elevation was cancelled; the app keeps running with its current privileges."), InfoBarSeverity.Warning);
         else
-            ShowAdminInfo(Loc.F("提权失败：{0}", error ?? ""), InfoBarSeverity.Error);
+            ShowAdminInfo(Loc.F("Elevation failed: {0}", error ?? ""), InfoBarSeverity.Error);
     }
 
     private void RevokeAdminAndRestart()
@@ -766,7 +766,7 @@ public sealed class PanelSettingsPage : UserControl
             return;
         }
         AppSettings.SetRunAsAdministrator(previous);
-        ShowAdminInfo(Loc.F("无法以标准权限重新启动：{0}", error ?? ""), InfoBarSeverity.Error);
+        ShowAdminInfo(Loc.F("Could not restart as a standard user: {0}", error ?? ""), InfoBarSeverity.Error);
     }
 
     private void ShowAdminInfo(string message, InfoBarSeverity severity)
@@ -795,7 +795,7 @@ public sealed class PanelSettingsPage : UserControl
             Content = selected ? Ui.Icon("\uE73E", 13, new SolidColorBrush(onColor)) : null,
             Tag = hex,
         };
-        ToolTipService.SetToolTip(btn, Loc.T(name) + " · " + Loc.T("单色") + "  " + hex);
+        ToolTipService.SetToolTip(btn, Loc.T(name) + " · " + Loc.T("Monochrome") + "  " + hex);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(btn, "Accent_" + hex.TrimStart('#'));
         btn.Click += (_, _) => AppSettings.SetAccentColor(hex);
         return btn;
@@ -805,9 +805,9 @@ public sealed class PanelSettingsPage : UserControl
     {
         var dialog = new ContentDialog
         {
-            Title = Loc.T("自定义主题色"),
-            PrimaryButtonText = Loc.T("应用"),
-            CloseButtonText = Loc.T("取消"),
+            Title = Loc.T("Custom accent color"),
+            PrimaryButtonText = Loc.T("Apply"),
+            CloseButtonText = Loc.T("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot,
         };
@@ -875,9 +875,9 @@ public sealed class PanelSettingsPage : UserControl
 
         var preview = new Border { Width = 76, Height = 76, CornerRadius = new CornerRadius(18), BorderBrush = Palette.Tint(0x30), BorderThickness = new Thickness(1) };
         var hexText = Ui.T("#76B900", 20, Palette.TextPrimary, FontWeights.SemiBold, false);
-        var valueLabel = Ui.T("明度", 12.5, Palette.TextSecondary, FontWeights.SemiBold, false);
+        var valueLabel = Ui.T("Brightness", 12.5, Palette.TextSecondary, FontWeights.SemiBold, false);
         var valueSlider = new Slider { Minimum = 15, Maximum = 100, StepFrequency = 1, Value = Math.Clamp(val * 100, 15, 100), Width = 210, IsThumbToolTipEnabled = false };
-        var hint = Ui.T("在色环上拖动选择色相与饱和度，用滑块调整明度。", 11.5, Palette.TextTertiary);
+        var hint = Ui.T("Drag on the wheel to choose hue and saturation, then use the slider to adjust brightness.", 11.5, Palette.TextTertiary);
         hint.MaxWidth = 220;
 
         var right = Ui.V(10);
@@ -885,7 +885,7 @@ public sealed class PanelSettingsPage : UserControl
         var previewRow = Ui.H(12);
         previewRow.Children.Add(preview);
         var previewTexts = Ui.V(2);
-        previewTexts.Children.Add(Ui.T("所选颜色", 11.5, Palette.TextTertiary, null, false));
+        previewTexts.Children.Add(Ui.T("Selected color", 11.5, Palette.TextTertiary, null, false));
         previewTexts.Children.Add(hexText);
         previewRow.Children.Add(previewTexts);
         right.Children.Add(previewRow);

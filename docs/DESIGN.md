@@ -227,13 +227,14 @@ NvContext（NVAPI 实例、最近一次遥测、Updated 事件）
 2. `MainWindow.OnLanguageChanged()`：`ApplyChromeText()` 更新标题、标题栏气泡、侧边栏标题/导航/页脚 → `CreatePages()` 清空并重新构造 6 个页面 → `ApplyVisibilitySettings()` → 恢复原页面（若被隐藏则回概览）→ 更新遥测。
 3. 旧页面在移除时通过 `Unloaded` 取消 `NvContext.Updated` / `FanAutoRestored` 订阅；`MainWindow` 的定时器、NVAPI 会话与事件订阅只保留一份。
 
-**字符串本地化（Loc）**
+**字符串本地化（Loc，v1.9.3a 英文优先）**
 
-- `Loc.T("中文源文本")`：英文模式下查 `Loc.cs` 字典；未命中安全回退为中文。`Loc.F(template, args)` 用于带参数的模板（如 `已保存：{0} → {1}`、`驱动 {0}`）。
-- 自动翻译点：`Ui.T()`、`Ui.Badge()`、`Ui.IconTile()` 在创建时对文本调用 `Loc.T`，因此绝大多数静态标签、按钮、分组标题、DRS 设置名称/描述无需在调用处写翻译代码（DRS 选项文本在 `SettingsPage` 构造 ComboBoxItem 时显式 `Loc.T`）。
+- 源码中的界面字符串全部为**英文**：`Loc.T("English text")` 在英文模式（默认）下原样返回；切到简体中文时查询 `Loc.cs` 的 `Zh` 字典（英文键 → 中文译文），未命中安全回退为英文。`Loc.F(template, args)` 用于带参数的英文模板（如 `Saved: {0} → {1}`、`Driver {0}`）。
+- 第一轮启动向导在设置尚未保存时预览语言，使用 `Loc.T(en, chinese)` / `Loc.T("Step {0} of 5", chinese)` 显式覆盖；向导中的中文字符串也统一放在 `Loc.cs`，代码里不再直接写中文界面文案。
+- 自动翻译点：`Ui.T()`、`Ui.Badge()`、`Ui.IconTile()` 在创建时对英文文本调用 `Loc.T`，因此绝大多数静态标签、按钮、分组标题、DRS 设置名称/描述无需在调用处写翻译代码（DRS 选项文本在 `SettingsPage` 构造 ComboBoxItem 时显式 `Loc.T`）。
 - 动态文本（遥测刷新、按钮事件、InfoBar、Toast、ContentDialog、异常说明）在赋值处显式使用 `Loc.T` / `Loc.F`；`DrsProfileInfo.Subtitle`、`DisplayNative` 返回消息、`NvApiException` 与风扇控制消息也会本地化。
-- XAML 中仅 `MainWindow` 有少量静态文案；全部带 `x:Name` 并在 `ApplyChromeText()` 中按当前语言重设。
-- 新增语言只需在 `Loc.cs` 增加字典并在 `PanelSettingsPage` 增加一个语言按钮；布局全部为自适应（气泡宽度随文本、驱动页键值列宽在英文下加宽到 172px）。
+- XAML 中仅 `MainWindow` 有少量静态英文兜底文案；全部带 `x:Name` 并在 `ApplyChromeText()` 中按当前语言重设。
+- 新增语言只需在 `Loc.cs` 增加一个语言字典并在 `PanelSettingsPage` 增加一个语言按钮；布局全部为自适应（气泡宽度随文本、驱动页键值列宽在英文下加宽到 172px）。
 
 ### 3.10 主题、主题色与色环取色
 
@@ -320,9 +321,9 @@ NvContext（NVAPI 实例、最近一次遥测、Updated 事件）
 - **迷你监控悬浮字（v1.9.3 重做）**：`MiniMonitorWindow` 改为原生 Win32 分层弹窗（`WS_POPUP` + `WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE`，`SetLayeredWindowAttributes(LWA_COLORKEY)` 使用色键 RGB(2,3,4) 实现真正透明背景），置于工作区左上角（约 22px 边距），GDI `DrawTextW` 绘制带偏移阴影的白色/ NVIDIA 绿色文字（Segoe UI 多字号），透明像素点击穿透，文字区域 `WM_NCHITTEST` 返回 `HTCAPTION` 可拖动；`WM_MOUSEACTIVATE` 返回 `MA_NOACTIVATE` 不抢焦点。普通模式显示温度、GPU 占用、显存、核心/显存频率；当 `Elevation.IsAdministrator() && AdvancedMenuEnabled` 时高度扩展到 138px 并显示 3D/帧缓冲/视频/总线引擎占用、处理器频率、视频引擎频率（NVENC/NVDEC）、风扇 RPM 与 `POWER —`（第二阶段接入）。`MainWindow.OnAdvancedMenuChanged` 调用 `_mini.SetAdvancedEnabled(...)` 实时切换；`UpdateLiveSurfaces` 直接把 `NvContext.Telemetry` 传给 `_mini.UpdateTelemetry(t, paused)` 触发 `InvalidateRect` 重绘；`ForceClose` 销毁窗口并释放字体/画刷。设置仍由 `ShowMiniMonitor` 保存，托盘/面板设置开关控制，`--tray` 隐藏启动时不自动显示。
 - **更新预下载与 SHA256**：检测到新版本时 `UpdateService.StartPrefetch()` 在后台线程把便携 zip 下到 `%LOCALAPPDATA%\NVPanel\updates\cache\NVPanel-<ver>-win-x64-portable.zip.part`，完成后计算 SHA256、改名并写 `.sha256` 伴随文件；`IsCacheValid()` 每次比对 SHA256 才复用缓存。更新弹窗在后台下载完成或打开时已有缓存的情况下显示可复制的 `SHA256: <hex>`；点击立即更新走 `EnsureCachedAsync()`（等待预下载或自行下载），完成后再算一次 SHA256 并显示，然后才备份/安装。下载失败会删除 `.part`。
 - **回滚备份**：`BackupCurrentApp()` 在覆盖前把当前程序目录完整复制到 `%LOCALAPPDATA%\NVPanel\rollback\<当前版本>\`（只保留最近一次），更新脚本/离线安装脚本覆盖并重启；面板设置 Updates 卡片在检测到备份时显示“保留上一版本：vX”与“回滚到 vX”按钮，确认后运行隐藏 PowerShell 等待进程退出、把备份目录覆盖回程序目录并重启，`settings.json` 不受影响。
-- **更新通道**：`AppSettings.UpdateChannel` 默认 `stable`，可选 `preview`；`GetLatestAsync(channel)` 从 Atom 条目中筛选：带 `-` 后缀的 tag 视为预发布，stable 跳过；`UpdateInfo.Prerelease` 与 `VersionString` 保留后缀，版本比较先比数字版本，同核心版本时正式版优先于预发布版。`UpdateChannelChanged` 通过 `UpdatesSettingChanged` 事件让设置页按钮实时刷新。
-- **离线更新包**：面板设置“从文件安装更新包…”用 `FileOpenPicker`（`InitializeWithWindow`）选 zip，`PrepareOfflinePackageAsync()` 复制到 updates 目录、检查 zip 内存在 `NvPanel.exe` 与 `resources.pri`、读取 exe 文件版本并计算 SHA256；确认弹窗显示版本与 SHA256，确认后备份当前版本并复用 `StartApplyScript()`；原始 zip 不会被删除（脚本只删复制品与伴随 `.sha256`）。
-- **GitHub Actions**：`.github/workflows/ci.yml` 在 push/PR 到 `main` 时 `dotnet build -c Debug -r win-x64`；`.github/workflows/release.yml` 在 `v*` tag 推送时校验 tag 与 `NvPanel.csproj` 版本一致、调用 `scripts/build-release.ps1 -Version <tag>` 生成便携/kit/源码 zip、生成 `SHA256SUMS.txt` 并用 `softprops/action-gh-release@v2` 创建/更新 Release（tag 含 `-` 自动标为 prerelease）。带预发布后缀的 tag 会自动归入 Preview 通道。
+- **更新通道**：`AppSettings.UpdateChannel` 默认 `stable`，可选 `preview`；`GetLatestAsync(channel)` 从 Atom 条目中筛选：仅带 `-` 后缀的 tag 视为预发布，stable 跳过；字母补丁（如 `1.9.3a`）属于正式版后续补丁，留在 stable 通道。版本比较先比数字版本；同核心版本按后缀排序：`1.9.3-pre` < `1.9.3` < `1.9.3a` < `1.9.3b`，因此本地 `1.9.3a` 不会把旧发布页的 `1.9.3` 误判为更新。`UpdateInfo.Prerelease` 与 `VersionString` 保留后缀。`UpdateChannelChanged` 通过 `UpdatesSettingChanged` 事件让设置页按钮实时刷新。
+- **离线更新包**：面板设置“从文件安装更新包…”用 `FileOpenPicker`（`InitializeWithWindow`）选 zip，`PrepareOfflinePackageAsync()` 复制到 updates 目录、检查 zip 内存在 `NvPanel.exe` 与 `resources.pri`、读取 exe 文件版本并计算 SHA256；若找到对应 Release 的 `SHA256SUMS.txt` 则比对，确认弹窗显示版本与 SHA256，确认后备份当前版本并复用 `StartApplyScript()`；原始 zip 不会被删除（脚本只删复制品与伴随 `.sha256`）。
+- **GitHub Actions（v1.9.3a 从 clean tag 构建发布）**：`.github/workflows/ci.yml` 在 push/PR 到 `main` 时分别构建 Debug 与 Release（win-x64）；`.github/workflows/release.yml` 仅由 `v*` tag 推送触发，`fetch-depth: 0` 检出 tag，校验工作区干净且 `HEAD == tag` 提交、tag 版本匹配 csproj 的 `Version` / `InformationalVersion`，随后运行 `scripts/build-release.ps1 -Version <tag>` 生成便携/kit/源码 zip，检查产物 `ProductVersion` 含 tag 版本与提交 SHA，生成 `SHA256SUMS.txt` 与 `BUILD-INFO.txt`，用 `softprops/action-gh-release@v2` 发布/更新 Release。仅带 `-` 的 tag 标记为 prerelease；`v1.9.3a` 作为普通补丁发布。
 
 ### 3.16 监控页（v1.9.3）
 
@@ -348,9 +349,17 @@ NvContext（NVAPI 实例、最近一次遥测、Updated 事件）
 - **更新外部校验**：`UpdateService.FetchPublishedSha256Async()` 读取 Release 附件 `SHA256SUMS.txt`；下载缓存阶段即比对发布页 SHA256，不一致/缺失则取消并删除 `.part`；安装前再次获取发布页哈希比对；离线包若存在对应发布页校验则比对，缺失时明确提示仅显示本地 SHA256（本地哈希不等于发布者签名）。
 - **遥测移出 UI 线程**：`NvContext.RefreshAsync()` 在线程池调用 `ReadTelemetry()`（`ApiGate` 串行化 + `_refreshing` 防重入），回 UI 线程应用遥测与 85°C 看门狗并触发 `Updated`；`MainWindow` 定时器改为 `await RefreshAsync()`。手动 `NvContext.Refresh()` 仍可供按钮同步调用。
 - **设置原子写入**：`AppSettings.Save()` 先写 `settings.json.tmp` 再 `File.Move(..., overwrite:true)`，崩溃不会留下半截配置。
-- **版本集中管理**：新增 `AppVersion`（读取程序集 InformationalVersion，显示 `1.9.3a`，数值版本保持 `1.9.3.0`）；侧边栏页脚、面板设置徽章、About 说明、更新器当前版本均改用它；csproj `Version=1.9.3a` + `InformationalVersion=1.9.3a`，`DefaultLanguage=en-US`，移除未使用的 `AllowUnsafeBlocks`。
-- **术语修正**：NVAPI `GetDynamicPstatesInfoEx` 域 1 是 framebuffer，Monitor 页/悬浮窗标签由“显存控制器 / MC”改为“帧缓冲 / FB”。
+- **版本集中管理**：新增 `AppVersion`（读取程序集 InformationalVersion，显示 `1.9.3a`，数值版本保持 `1.9.3.0`）；侧边栏页脚、面板设置徽章、About 说明、更新器当前版本均改用它；csproj 保持 NuGet 合法的 `Version=1.9.3`、`AssemblyVersion/FileVersion=1.9.3.0`，`InformationalVersion=1.9.3a`，`DefaultLanguage=en-US`，移除未使用的 `AllowUnsafeBlocks`。
+- **术语修正**：NVAPI `GetDynamicPstatesInfoEx` 域 1 是 framebuffer，Monitor 页/悬浮窗/概览副标题标签由“显存控制器 / MC”统一改为“帧缓冲 / FB”。
 - **工程可读性**：新增 `.editorconfig`；README 重写为精简版；README 过时的 340×64 右下角描述已移除。
+
+### 3.19 英文优先源码与本地化字典重构（v1.9.3a）
+
+- **单一英文字典**：`Loc.cs` 改为 `Dictionary<string, string> Zh`（英文 key → 简体中文译文）；`Loc.T(string en)` 在英文（默认）下直接返回英文，中文模式下查 `Zh`。所有 .cs / .xaml（`SetupWizard` 除外）不再包含中文界面字面量；向导的翻译项也并入 `Zh`，用 `Loc.T(en, chinese)` 在保存设置前预览。
+- **源码/工程全英文**：C# 注释、XAML 兜底文案、`NvPanel.csproj` 的程序集标题/描述、`scripts/build-release.ps1`、`scripts/CreateShortcut.ps1`、打包后的 `Getting Started.txt` 均为英文；`DefaultLanguage` 为 `en-US`，中文仅作为附加 `Zh` 字典。
+- **构建脚本**：`build-release.ps1` 的源码包补入 `.editorconfig` 与 `.github`，README / docs 一并打包；`CreateShortcut.ps1` 改为英文提示。
+- **CI clean tag**：`release.yml` 从 tag 的干净检出构建并校验 tag/HEAD/产物版本与提交，`ci.yml` 同时构建 Debug 与 Release。`docs/releases/v1.9.3a.md` 为发布说明；发布仍需人工推送 tag（在用户明确要求“发布”后执行）。
+- **更新版本语义**：`1.9.3a` 为 `1.9.3` 的后续字母补丁（stable 通道，非 prerelease），仅在带 `-` 的 tag 才标记 prerelease / Preview。
 
 ## 4. 跨显卡兼容策略与限制
 

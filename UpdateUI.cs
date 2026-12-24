@@ -32,9 +32,9 @@ public static class UpdateUI
             if (manual)
             {
                 if (error != null)
-                    await ShowMessageAsync(root, Loc.T("检查更新失败"), Loc.F("无法检查更新：{0}", error));
+                    await ShowMessageAsync(root, Loc.T("Update check failed"), Loc.F("Could not check for updates: {0}", error));
                 else
-                    await ShowMessageAsync(root, Loc.T("已是最新版本"), Loc.F("当前已是最新版本（v{0}）。", UpdateService.CurrentVersionString));
+                    await ShowMessageAsync(root, Loc.T("You're up to date"), Loc.F("You are running the latest version (v{0}).", UpdateService.CurrentVersionString));
             }
             return;
         }
@@ -45,7 +45,7 @@ public static class UpdateUI
         if (!UpdateService.IsNewer(info))
         {
             if (manual)
-                await ShowMessageAsync(root, Loc.T("已是最新版本"), Loc.F("当前已是最新版本（v{0}）。", UpdateService.CurrentVersionString));
+                await ShowMessageAsync(root, Loc.T("You're up to date"), Loc.F("You are running the latest version (v{0}).", UpdateService.CurrentVersionString));
             return;
         }
 
@@ -60,7 +60,7 @@ public static class UpdateUI
         {
             Title = title,
             Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
-            CloseButtonText = Loc.T("确定"),
+            CloseButtonText = Loc.T("OK"),
             XamlRoot = root,
         };
         dialog.Closed += (_, _) => _dialogOpen = false;
@@ -76,7 +76,7 @@ public static class UpdateUI
         var content = new StackPanel { Spacing = 9, MinWidth = 430 };
         content.Children.Add(new TextBlock
         {
-            Text = Loc.F("当前版本：v{0}    最新版本：v{1}", UpdateService.CurrentVersionString, info.VersionString),
+            Text = Loc.F("Current version: v{0}    Latest version: v{1}", UpdateService.CurrentVersionString, info.VersionString),
             FontSize = 13,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = Palette.TextPrimary,
@@ -104,7 +104,7 @@ public static class UpdateUI
         {
             content.Children.Add(new HyperlinkButton
             {
-                Content = Loc.T("打开 Release 页面"),
+                Content = Loc.T("Open release page"),
                 NavigateUri = new Uri(info.HtmlUrl),
                 Padding = new Thickness(0),
                 Margin = new Thickness(0, -4, 0, 0),
@@ -138,7 +138,7 @@ public static class UpdateUI
         };
         var disableCheck = new CheckBox
         {
-            Content = Loc.T("不再检查更新"),
+            Content = Loc.T("Don't check for updates anymore"),
             IsChecked = AppSettings.Current.UpdatesDisabled,
             Foreground = Palette.TextSecondary,
         };
@@ -149,11 +149,11 @@ public static class UpdateUI
 
         var dialog = new ContentDialog
         {
-            Title = Loc.F("发现新版本 — v{0}", info.VersionString),
+            Title = Loc.F("Update available — v{0}", info.VersionString),
             Content = content,
-            PrimaryButtonText = Loc.T("立即更新"),
-            SecondaryButtonText = Loc.T("忽略此版本"),
-            CloseButtonText = Loc.T("稍后"),
+            PrimaryButtonText = Loc.T("Update now"),
+            SecondaryButtonText = Loc.T("Ignore this version"),
+            CloseButtonText = Loc.T("Later"),
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = root,
         };
@@ -166,15 +166,15 @@ public static class UpdateUI
             if (UpdateService.IsCacheValid(info))
             {
                 string sha = UpdateService.ComputeSha256(UpdateService.GetCacheZipPath(info));
-                status.Text = Loc.T("更新已下载并通过 SHA256 校验，可立即安装。");
+                status.Text = Loc.T("Update already downloaded and verified by SHA256 — ready to install.");
                 status.Visibility = Visibility.Visible;
-                shaText.Text = "SHA256: " + sha + Loc.T("（与发布页 SHA256SUMS.txt 一致）");
+                shaText.Text = "SHA256: " + sha + Loc.T(" (matches published SHA256SUMS.txt)");
                 shaText.Visibility = Visibility.Visible;
             }
             else
             {
                 UpdateService.StartPrefetch(info);
-                status.Text = Loc.T("正在后台下载更新包…");
+                status.Text = Loc.T("Downloading the update package in the background…");
                 status.Visibility = Visibility.Visible;
                 _ = WatchPrefetchAsync(info, status, shaText, dialog.DispatcherQueue, () => dialogClosed);
             }
@@ -191,7 +191,7 @@ public static class UpdateUI
                 {
                     status.Visibility = Visibility.Visible;
                     status.Foreground = Palette.TextSecondary;
-                    status.Text = Loc.T("此版本没有便携包，已打开 Release 页面。");
+                    status.Text = Loc.T("This release has no portable package; opening the release page.");
                     try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(info.HtmlUrl) { UseShellExecute = true }); } catch { }
                     return;
                 }
@@ -201,7 +201,7 @@ public static class UpdateUI
                 progress.Visibility = Visibility.Visible;
                 progress.Value = 0;
                 progress.IsIndeterminate = true;
-                status.Text = Loc.T("正在准备更新…");
+                status.Text = Loc.T("Preparing update…");
 
                 var prog = new Progress<double>(p =>
                 {
@@ -211,25 +211,25 @@ public static class UpdateUI
                 string zip = await UpdateService.EnsureCachedAsync(info, prog, () =>
                 {
                     progress.IsIndeterminate = true;
-                    status.Text = Loc.T("正在等待后台下载完成…");
+                    status.Text = Loc.T("Waiting for the background download to finish…");
                 });
 
-                status.Text = Loc.T("正在核对发布页 SHA256…");
+                status.Text = Loc.T("Verifying SHA256 against the release page…");
                 string sha = await Task.Run(() => UpdateService.ComputeSha256(zip));
                 string? published = await UpdateService.FetchPublishedSha256Async(info.TagName, Path.GetFileName(zip));
                 if (published == null)
-                    throw new InvalidOperationException(Loc.T("无法获取发布页的 SHA256SUMS.txt，无法验证更新包。"));
+                    throw new InvalidOperationException(Loc.T("Could not fetch SHA256SUMS.txt from the release page; unable to verify the update package."));
                 if (!string.Equals(published, sha, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException(Loc.T("更新包 SHA256 与发布页不一致，已取消更新。"));
+                    throw new InvalidOperationException(Loc.T("Update package SHA256 does not match the published checksum; update cancelled."));
                 progress.IsIndeterminate = false;
                 progress.Value = 100;
-                shaText.Text = "SHA256: " + sha + Loc.T("（与发布页 SHA256SUMS.txt 一致）");
+                shaText.Text = "SHA256: " + sha + Loc.T(" (matches published SHA256SUMS.txt)");
                 shaText.Visibility = Visibility.Visible;
-                status.Text = Loc.T("SHA256 校验通过，正在备份当前版本以便回滚…");
+                status.Text = Loc.T("SHA256 verified. Backing up the current version for rollback…");
 
                 await Task.Run(() => UpdateService.BackupCurrentApp(UpdateService.CurrentVersionString));
 
-                status.Text = Loc.T("更新已下载，正在重启安装…");
+                status.Text = Loc.T("Update downloaded. Restarting to install…");
                 UpdateService.StartApplyScript(zip);
                 dialog.Hide();
                 await Task.Delay(250);
@@ -241,7 +241,7 @@ public static class UpdateUI
                 progress.Visibility = Visibility.Collapsed;
                 status.Visibility = Visibility.Visible;
                 status.Foreground = Palette.Red;
-                status.Text = Loc.F("更新失败：{0}", ex.Message);
+                status.Text = Loc.F("Update failed: {0}", ex.Message);
             }
             finally
             {
@@ -273,9 +273,9 @@ public static class UpdateUI
             queue.TryEnqueue(() =>
             {
                 if (isClosed()) return;
-                status.Text = Loc.T("更新包已在后台下载完成，可立即安装。");
+                status.Text = Loc.T("Update package downloaded in the background and verified — ready to install.");
                 status.Foreground = Palette.TextSecondary;
-                shaText.Text = "SHA256: " + sha + Loc.T("（与发布页 SHA256SUMS.txt 一致）");
+                shaText.Text = "SHA256: " + sha + Loc.T(" (matches published SHA256SUMS.txt)");
                 shaText.Visibility = Visibility.Visible;
             });
         }

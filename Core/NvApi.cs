@@ -6,7 +6,7 @@ namespace NvPanel.Core;
 public sealed class NvApiException : Exception
 {
     public int Status { get; }
-    public NvApiException(string message, int status) : base(Loc.IsEnglish ? $"{Loc.T(message)} (NVAPI status {status})" : $"{message} (NVAPI 状态 {status})") { Status = status; }
+    public NvApiException(string message, int status) : base($"{Loc.T(message)} (NVAPI {Loc.T("status")} {status})") { Status = status; }
 }
 
 public sealed record GpuInfo(
@@ -272,13 +272,13 @@ public sealed class NvApi : IDisposable
 
     public NvApi()
     {
-        if (!Environment.Is64BitProcess) throw new PlatformNotSupportedException("NV Panel 需要 64 位进程。");
+        if (!Environment.Is64BitProcess) throw new PlatformNotSupportedException("NV Panel requires a 64-bit process.");
 
         for (int i = 0; i < Ids.Length; i++)
         {
             _functions[i] = QueryInterface(Ids[i]);
             if (_functions[i] == IntPtr.Zero)
-                throw new NvApiException(Loc.F("无法在 nvapi64.dll 中找到接口 0x{0:X8}", Ids[i]), -2);
+                throw new NvApiException(Loc.F("Interface 0x{0:X8} not found in nvapi64.dll", Ids[i]), -2);
         }
 
         _initialize = Get<F_Initialize>(0);
@@ -306,14 +306,14 @@ public sealed class NvApi : IDisposable
         _restoreCoolerSettings = TryGet<F_RestoreCoolerSettings>(0x8F6ED0FB);
 
         int status = _initialize();
-        if (status != 0) throw new NvApiException("NvAPI 初始化失败，未检测到可用的 NVIDIA 显卡或驱动", status);
+        if (status != 0) throw new NvApiException("NVAPI initialization failed: no usable NVIDIA GPU or driver found", status);
         _initialized = true;
 
         try
         {
             var handles = new IntPtr[MaxPhysicalGpus];
             status = _enumGpus(handles, out uint count);
-            if (status != 0 || count == 0) throw new NvApiException("未找到 NVIDIA 物理 GPU", status);
+            if (status != 0 || count == 0) throw new NvApiException("No NVIDIA physical GPU found", status);
             _gpu = handles[0];
 
             var name = new StringBuilder(128);
@@ -593,11 +593,11 @@ public sealed class NvApi : IDisposable
     {
         status = -8;
         message = "";
-        if (!_initialized) { message = Loc.T("NVAPI 未初始化"); return false; }
+        if (!_initialized) { message = Loc.T("NVAPI not initialized"); return false; }
         if (_fanGetControl == null || _fanSetControl == null)
         {
             status = -104;
-            message = Loc.T("当前驱动未提供 NVAPI 风扇控制接口");
+            message = Loc.T("The current driver does not expose the NVAPI fan control interface");
             return false;
         }
 
@@ -609,11 +609,11 @@ public sealed class NvApi : IDisposable
         {
             ptr = Alloc(NewFanControl());
             status = _fanGetControl(_gpu, ptr);
-            if (status != 0) { message = Loc.F("读取风扇控制状态失败：{0}", FanStatusText(status)); return false; }
+            if (status != 0) { message = Loc.F("Failed to read fan control state: {0}", FanStatusText(status)); return false; }
 
             var control = Marshal.PtrToStructure<FanCoolersControl>(ptr);
             int count = Math.Min((int)control.Count, 32);
-            if (count <= 0) { status = -104; message = Loc.T("未检测到可控风扇"); return false; }
+            if (count <= 0) { status = -104; message = Loc.T("No controllable fans detected"); return false; }
             for (int i = 0; i < count; i++)
             {
                 control.Items[i].Level = (uint)level;
@@ -622,14 +622,14 @@ public sealed class NvApi : IDisposable
 
             outPtr = Alloc(control);
             status = _fanSetControl(_gpu, outPtr);
-            if (status != 0) { message = Loc.F("设置风扇转速失败：{0}", FanStatusText(status)); return false; }
-            message = Loc.F("已将 {0} 个风扇设为手动 {1}%", count, level);
+            if (status != 0) { message = Loc.F("Failed to set fan speed: {0}", FanStatusText(status)); return false; }
+            message = Loc.F("Set {0} fan(s) to manual {1}%", count, level);
             return true;
         }
         catch (Exception ex)
         {
             status = -1;
-            message = Loc.F("设置风扇转速失败：{0}", ex.Message);
+            message = Loc.F("Failed to set fan speed: {0}", ex.Message);
             return false;
         }
         finally
@@ -644,7 +644,7 @@ public sealed class NvApi : IDisposable
     {
         status = -8;
         message = "";
-        if (!_initialized) { message = Loc.T("NVAPI 未初始化"); return false; }
+        if (!_initialized) { message = Loc.T("NVAPI not initialized"); return false; }
 
         if (_fanGetControl != null && _fanSetControl != null)
         {
@@ -663,7 +663,7 @@ public sealed class NvApi : IDisposable
                     status = _fanSetControl(_gpu, outPtr);
                     if (status == 0)
                     {
-                        message = Loc.T("已恢复自动风扇控制");
+                        message = Loc.T("Automatic fan control restored");
                         return true;
                     }
                 }
@@ -683,26 +683,26 @@ public sealed class NvApi : IDisposable
                 status = _restoreCoolerSettings(_gpu, IntPtr.Zero, 0);
                 if (status == 0)
                 {
-                    message = Loc.T("已恢复驱动默认风扇控制");
+                    message = Loc.T("Driver default fan control restored");
                     return true;
                 }
             }
             catch { status = -1; }
         }
 
-        message = Loc.F("恢复自动风扇控制失败：{0}", FanStatusText(status));
+        message = Loc.F("Failed to restore automatic fan control: {0}", FanStatusText(status));
         return false;
     }
 
     private static string FanStatusText(int status) => status switch
     {
-        -5 => Loc.T("参数无效"),
-        -8 => Loc.T("无效的 GPU 句柄"),
-        -104 => Loc.T("当前显卡或驱动不支持此功能"),
-        -137 => Loc.T("权限不足（可尝试以管理员身份运行）"),
-        -3 => Loc.T("驱动未实现该接口"),
-        -1 => Loc.T("驱动返回未知错误"),
-        _ => Loc.F("NVAPI 状态 {0}", status),
+        -5 => Loc.T("Invalid parameter"),
+        -8 => Loc.T("Invalid GPU handle"),
+        -104 => Loc.T("Not supported by this GPU or driver"),
+        -137 => Loc.T("Access denied (try running as administrator)"),
+        -3 => Loc.T("Not implemented by the driver"),
+        -1 => Loc.T("Unknown driver error"),
+        _ => Loc.F("NVAPI status {0}", status),
     };
 
     /// <summary>Sets the NVIDIA Digital Vibrance level (0-100) for the primary NVIDIA display.</summary>

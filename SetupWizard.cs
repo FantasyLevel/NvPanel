@@ -120,7 +120,7 @@ public sealed class SetupWizard : Grid
         RenderStep();
     }
 
-    private string W(string zh, string en) => _lang == "zh-CN" ? zh : en;
+    private string W(string en) => Loc.T(en, _lang == "zh-CN");
 
     private void GoBack()
     {
@@ -142,48 +142,49 @@ public sealed class SetupWizard : Grid
 
     private void RenderStep()
     {
-        _stepText.Text = $"NV PANEL · {W("初始设置", "FIRST-RUN SETUP")}    {W($"第 {_step + 1} 步，共 5 步", $"Step {_step + 1} of 5")}";
+        string stepLabel = string.Format(Loc.T("Step {0} of 5", _lang == "zh-CN"), _step + 1);
+        _stepText.Text = $"NV PANEL · {W("FIRST-RUN SETUP")}    {stepLabel}";
         _body.Children.Clear();
         _backButton.Visibility = _step == 0 ? Visibility.Collapsed : Visibility.Visible;
-        _backButton.Content = W("上一步", "Back");
-        _nextButton.Content = _step < 4 ? W("下一步", "Next") : W("完成", "Finish");
-        _footer.Text = W("所有选项之后都可以在“面板设置”中修改。", "Everything can be changed later in Panel Settings.");
+        _backButton.Content = W("Back");
+        _nextButton.Content = _step < 4 ? W("Next") : W("Finish");
+        _footer.Text = W("Everything can be changed later in Panel Settings.");
 
         switch (_step)
         {
             case 0:
-                _title.Text = W("选择界面语言", "Choose your language");
-                _desc.Text = W("之后可以在“面板设置 → 界面语言”中更改。", "You can change this later in Panel Settings → Language.");
-                _body.Children.Add(OptionButton("English", W("English (United States)", "English (United States)"), _lang == "en-US", () => { _lang = "en-US"; RenderStep(); }));
-                _body.Children.Add(OptionButton(W("简体中文", "Chinese (Simplified)"), W("简体中文（zh-CN）", "Simplified Chinese (zh-CN)"), _lang == "zh-CN", () => { _lang = "zh-CN"; RenderStep(); }));
+                _title.Text = W("Choose your language");
+                _desc.Text = W("You can change this later in Panel Settings → Language.");
+                _body.Children.Add(OptionButton("English", W("English (United States)"), _lang == "en-US", () => { _lang = "en-US"; RenderStep(); }));
+                _body.Children.Add(OptionButton(W("Chinese (Simplified)"), W("Simplified Chinese (zh-CN)"), _lang == "zh-CN", () => { _lang = "zh-CN"; RenderStep(); }));
                 break;
 
             case 1:
-                _title.Text = W("主题模式", "Theme mode");
-                _desc.Text = W("选择浅色或深色外观；“自动（跟随 Windows）”之后可在面板设置中选择。", "Choose a light or dark appearance. Auto (follow Windows) is available later in Panel Settings.");
-                _body.Children.Add(OptionButton(W("深色", "Dark"), W("深色 Mica / 渐变背景，适合夜间使用", "Dark Mica / gradient background, easy on the eyes"), _theme == "dark", () => { _theme = "dark"; RenderStep(); }));
-                _body.Children.Add(OptionButton(W("浅色", "Light"), W("浅色 Mica / 浅色背景", "Light Mica / light background"), _theme == "light", () => { _theme = "light"; RenderStep(); }));
+                _title.Text = W("Theme mode");
+                _desc.Text = W("Choose a light or dark appearance. Auto (follow Windows) is available later in Panel Settings.");
+                _body.Children.Add(OptionButton(W("Dark"), W("Dark Mica / gradient background, easy on the eyes"), _theme == "dark", () => { _theme = "dark"; RenderStep(); }));
+                _body.Children.Add(OptionButton(W("Light"), W("Light Mica / light background"), _theme == "light", () => { _theme = "light"; RenderStep(); }));
                 break;
 
             case 2:
-                _title.Text = W("配色方案", "Color palette");
-                _desc.Text = W("彩色配置保留蓝 / 橙 / 紫等分类色；单色配置则整个界面统一使用 NVIDIA 绿。", "Colorful keeps the blue / amber / purple category colors. Monochrome makes the entire UI NVIDIA green.");
-                _body.Children.Add(OptionButton(W("彩色配置（默认）", "Colorful (default)"), W("NVIDIA 绿强调色 + 蓝 / 橙 / 紫分类色", "NVIDIA green accent + blue / amber / purple category colors"), _colorful, () => { _colorful = true; RenderStep(); }));
-                _body.Children.Add(OptionButton(W("单色配置（NVIDIA 绿）", "Monochrome (NVIDIA green)"), W("所有图标、徽章、滑块、开关统一为 NVIDIA 绿", "All icons, badges, sliders and switches use NVIDIA green"), !_colorful, () => { _colorful = false; RenderStep(); }));
+                _title.Text = W("Color palette");
+                _desc.Text = W("Colorful keeps the blue / amber / purple category colors. Monochrome makes the entire UI NVIDIA green.");
+                _body.Children.Add(OptionButton(W("Colorful (default)"), W("NVIDIA green accent + blue / amber / purple category colors"), _colorful, () => { _colorful = true; RenderStep(); }));
+                _body.Children.Add(OptionButton(W("Monochrome (NVIDIA green)"), W("All icons, badges, sliders and switches use NVIDIA green"), !_colorful, () => { _colorful = false; RenderStep(); }));
                 break;
 
             case 3:
-                _title.Text = W("开机自启（托盘）", "Launch at startup");
-                _desc.Text = W("登录 Windows 后自动启动 NV Panel，只在系统托盘后台监控，不弹出桌面窗口。", "Start NV Panel automatically after signing in to Windows, hidden in the system tray with no desktop window.");
-                _body.Children.Add(OptionButton(W("是 — 开机后隐藏到托盘启动", "Yes — start hidden in the system tray"), W("写入当前用户的启动项，启动参数 --tray", "Adds a per-user startup entry with the --tray argument"), _startWithTray, () => { _startWithTray = true; RenderStep(); }));
-                _body.Children.Add(OptionButton(W("否 — 需要时手动启动", "No — start manually"), W("不创建开机启动项", "No startup entry is created"), !_startWithTray, () => { _startWithTray = false; RenderStep(); }));
+                _title.Text = W("Launch at startup");
+                _desc.Text = W("Start NV Panel automatically after signing in to Windows, hidden in the system tray with no desktop window.");
+                _body.Children.Add(OptionButton(W("Yes — start hidden in the system tray"), W("Adds a per-user startup entry with the --tray argument"), _startWithTray, () => { _startWithTray = true; RenderStep(); }));
+                _body.Children.Add(OptionButton(W("No — start manually"), W("No startup entry is created"), !_startWithTray, () => { _startWithTray = false; RenderStep(); }));
                 break;
 
             case 4:
-                _title.Text = W("管理员权限", "Administrator privileges");
-                _desc.Text = W("某些电脑写入 3D 设置需要管理员权限。可以直接点“完成”跳过，以后在面板设置中开启。", "Some PCs require administrator rights to write 3D settings. Skip with Finish, or enable it later in Panel Settings.");
-                _body.Children.Add(OptionButton(W("跳过 — 以标准权限运行（默认）", "Skip — run as standard user (default)"), W("推荐先跳过；需要时可在面板设置点击“提权并重启”", "Recommended for now; use Elevate & restart in Panel Settings if needed"), !_runAsAdmin, () => { _runAsAdmin = false; RenderStep(); }));
-                _body.Children.Add(OptionButton(W("开启 — 以后每次启动自动请求管理员权限", "Enable — request administrator rights on every launch"), W("完成时立即弹出 UAC 提权重启；可在面板设置点击“撤销授权”关闭", "Triggers a UAC elevation when you finish; revoke later in Panel Settings"), _runAsAdmin, () => { _runAsAdmin = true; RenderStep(); }));
+                _title.Text = W("Administrator privileges");
+                _desc.Text = W("Some PCs require administrator rights to write 3D settings. Skip with Finish, or enable it later in Panel Settings.");
+                _body.Children.Add(OptionButton(W("Skip — run as standard user (default)"), W("Recommended for now; use Elevate & restart in Panel Settings if needed"), !_runAsAdmin, () => { _runAsAdmin = false; RenderStep(); }));
+                _body.Children.Add(OptionButton(W("Enable — request administrator rights on every launch"), W("Triggers a UAC elevation when you finish; revoke later in Panel Settings"), _runAsAdmin, () => { _runAsAdmin = true; RenderStep(); }));
                 break;
         }
     }

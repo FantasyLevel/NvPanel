@@ -22,3 +22,7 @@ jobs:
       - name: Build Debug (win-x64)
         shell: pwsh
         run: dotnet build .\NvPanel.csproj -c Debug -r win-x64
+
+      - name: Build Release (win-x64)
+        shell: pwsh
+        run: dotnet build .\NvPanel.csproj -c Release -r win-x64

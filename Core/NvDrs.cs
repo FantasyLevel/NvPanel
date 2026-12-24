@@ -30,7 +30,7 @@ public sealed class DrsProfileInfo
     public int SettingCount { get; init; }
     public List<string> Apps { get; init; } = new();
     public string DisplayApps => Apps.Count == 0 ? "—" : string.Join("  ·  ", Apps.Take(2).Select(Path.GetFileName)) + (Apps.Count > 2 ? $"  +{Apps.Count - 2}" : "");
-    public string Subtitle => IsPredefined ? Loc.T("NVIDIA 预设配置") + " · " + DisplayApps : Loc.T("自定义配置") + " · " + DisplayApps;
+    public string Subtitle => IsPredefined ? Loc.T("NVIDIA preset profile") + " · " + DisplayApps : Loc.T("Custom profile") + " · " + DisplayApps;
     public string SearchText => (Name + " " + string.Join(" ", Apps)).ToLowerInvariant();
 }
 
@@ -43,122 +43,122 @@ public static class DrsCatalog
 
     private static List<DrsSettingDef> Build()
     {
-        const string perf = "性能与延迟";
-        const string aa = "抗锯齿";
-        const string tex = "纹理过滤";
-        const string ao = "环境光遮蔽";
+        const string perf = "Performance & Latency";
+        const string aa = "Anti-aliasing";
+        const string tex = "Texture Filtering";
+        const string ao = "Ambient occlusion";
 
         var list = new List<DrsSettingDef>
         {
             new()
             {
-                Key = "vsync", Group = perf, Name = "垂直同步", Id = 0x00A879CF, DefaultValue = 0x60925292,
-                Description = "同步游戏帧率与显示器刷新率，消除画面撕裂。关闭可获得更低延迟，但可能出现撕裂。",
+                Key = "vsync", Group = perf, Name = "Vertical sync", Id = 0x00A879CF, DefaultValue = 0x60925292,
+                Description = "Synchronizes frame rate with the display refresh rate to prevent tearing. Off lowers latency but may tear.",
                 Options = Map(
-                    O("使用 3D 应用程序设置", 0x60925292), O("开", 0x47814940), O("关", 0x08416747),
-                    O("Fast Sync", 0x18888888), O("1/2 刷新率", 0x32610244), O("1/3 刷新率", 0x71271021), O("1/4 刷新率", 0x13245256)),
+                    O("Use the 3D application setting", 0x60925292), O("On", 0x47814940), O("Off", 0x08416747),
+                    O("Fast Sync", 0x18888888), O("1/2 refresh rate", 0x32610244), O("1/3 refresh rate", 0x71271021), O("1/4 refresh rate", 0x13245256)),
             },
             new()
             {
-                Key = "prerender", Group = perf, Name = "最大预渲染帧数", Id = 0x007BA09E, DefaultValue = 0,
-                Description = "CPU 预先渲染并排队等待 GPU 的帧数。较低的值能减少输入延迟，较高的值让帧生成更平滑。",
-                Options = Map(O("使用 3D 应用程序设置", 0), O("1", 1), O("2", 2), O("3", 3), O("4", 4)),
+                Key = "prerender", Group = perf, Name = "Maximum pre-rendered frames", Id = 0x007BA09E, DefaultValue = 0,
+                Description = "Number of frames the CPU may queue ahead of the GPU. Lower values reduce input latency; higher values can smooth frame pacing.",
+                Options = Map(O("Use the 3D application setting", 0), O("1", 1), O("2", 2), O("3", 3), O("4", 4)),
             },
             new()
             {
-                Key = "power", Group = perf, Name = "电源管理模式", Id = 0x1057EB71, DefaultValue = 0,
-                Description = "决定显卡在运行 3D 程序时如何平衡性能与功耗。最高性能优先可减少降频，但会增加发热与耗电。",
-                Options = Map(O("自适应", 0), O("最高性能优先", 1), O("最佳功耗", 5)),
+                Key = "power", Group = perf, Name = "Power management mode", Id = 0x1057EB71, DefaultValue = 0,
+                Description = "Controls how the GPU balances performance and power in 3D apps. Prefer maximum performance reduces downclocking but increases heat and power draw.",
+                Options = Map(O("Adaptive", 0), O("Prefer maximum performance", 1), O("Optimal power", 5)),
             },
             new()
             {
-                Key = "refresh", Group = perf, Name = "首选刷新率", Id = 0x0064B541, DefaultValue = 0,
-                Description = "在支持高刷新率的显示器上，选择 3D 应用程序可用的最高刷新率。",
-                Options = Map(O("使用 3D 应用程序设置", 0), O("最高可用", 1)),
+                Key = "refresh", Group = perf, Name = "Preferred refresh rate", Id = 0x0064B541, DefaultValue = 0,
+                Description = "On high-refresh displays, makes the highest available refresh rate available to 3D applications.",
+                Options = Map(O("Use the 3D application setting", 0), O("Highest available", 1)),
             },
             new()
             {
-                Key = "triple", Group = perf, Name = "三重缓冲", Id = 0x20FDD1F9, DefaultValue = 0,
-                Description = "为 OpenGL 程序启用三重缓冲，可改善垂直同步开启时的帧率波动。",
-                Options = Map(O("关", 0), O("开", 1)),
+                Key = "triple", Group = perf, Name = "Triple buffering", Id = 0x20FDD1F9, DefaultValue = 0,
+                Description = "Enables triple buffering for OpenGL apps, smoothing frame pacing when V-Sync is on.",
+                Options = Map(O("Off", 0), O("On", 1)),
             },
             new()
             {
-                Key = "thread", Group = perf, Name = "线程优化", Id = 0x20C1221E, DefaultValue = 0,
-                Description = "自动管理多核 CPU 上的驱动程序工作线程。大多数情况下保持“自动”即可。",
-                Options = Map(O("自动", 0), O("开", 1), O("关", 2)),
+                Key = "thread", Group = perf, Name = "Threaded optimization", Id = 0x20C1221E, DefaultValue = 0,
+                Description = "Lets the driver manage worker threads on multi-core CPUs. Auto is recommended for most cases.",
+                Options = Map(O("Auto", 0), O("On", 1), O("Off", 2)),
             },
             new()
             {
-                Key = "shader_cache", Group = perf, Name = "着色器缓存", Id = 0x00198FFF, DefaultValue = 1,
-                Description = "缓存已编译的着色器，减少游戏再次加载或遇到新场景时的卡顿。",
-                Options = Map(O("开", 1), O("关", 0)),
+                Key = "shader_cache", Group = perf, Name = "Shader cache", Id = 0x00198FFF, DefaultValue = 1,
+                Description = "Caches compiled shaders to reduce stutter when games reload or encounter new scenes.",
+                Options = Map(O("On", 1), O("Off", 0)),
             },
 
             new()
             {
-                Key = "aa_mode", Group = aa, Name = "抗锯齿 - 模式", Id = 0x107EFC5B, DefaultValue = 0,
-                Description = "选择由应用程序还是驱动程序控制多重采样抗锯齿 (MSAA)。",
-                Options = Map(O("应用程序控制", 0), O("覆盖任何应用程序设置", 1), O("增强应用程序设置", 2)),
+                Key = "aa_mode", Group = aa, Name = "Anti-aliasing - Mode", Id = 0x107EFC5B, DefaultValue = 0,
+                Description = "Choose whether the application or the driver controls multisample anti-aliasing (MSAA).",
+                Options = Map(O("Application-controlled", 0), O("Override any application setting", 1), O("Enhance the application setting", 2)),
             },
             new()
             {
-                Key = "aa_setting", Group = aa, Name = "抗锯齿 - 设置", Id = 0x10D773D2, DefaultValue = 0,
-                Description = "设置 MSAA / CSAA 采样级别。只有把上方“抗锯齿 - 模式”设为“覆盖”或“增强”后才会生效。",
+                Key = "aa_setting", Group = aa, Name = "Anti-aliasing - Setting", Id = 0x10D773D2, DefaultValue = 0,
+                Description = "Sets the MSAA / CSAA sample level. Only effective when Anti-aliasing - Mode is set to Override or Enhance.",
                 Options = Map(
-                    O("应用程序控制 / 关闭", 0), O("2x", 0x0E), O("2xQ", 0x0F), O("4x", 0x10),
+                    O("Application-controlled / Off", 0), O("2x", 0x0E), O("2xQ", 0x0F), O("4x", 0x10),
                     O("8x (CSAA)", 0x26), O("16x (CSAA)", 0x27), O("8xQ", 0x25), O("16xQ", 0x28), O("32x (CSAA)", 0x1D)),
             },
             new()
             {
                 Key = "fxaa", Group = aa, Name = "FXAA", Id = 0x1074C972, DefaultValue = 0,
-                Description = "驱动程序级快速近似抗锯齿，以很小的性能开销平滑几何边缘。",
-                Options = Map(O("关", 0), O("开", 1)),
+                Description = "Driver-level Fast Approximate Anti-Aliasing, smoothing geometric edges at very low performance cost.",
+                Options = Map(O("Off", 0), O("On", 1)),
             },
             new()
             {
-                Key = "transparency", Group = aa, Name = "抗锯齿 - 透明度", Id = 0x10D48A85, DefaultValue = 0,
-                Description = "控制透明纹理边缘（如草地、栅栏）的抗锯齿方式。超采样效果更好，但更消耗性能。",
+                Key = "transparency", Group = aa, Name = "Anti-aliasing - Transparency", Id = 0x10D48A85, DefaultValue = 0,
+                Description = "Controls anti-aliasing for alpha-tested edges such as grass and fences. Supersampling looks better but costs more performance.",
                 Options = Map(
-                    O("关闭 / 多重采样", 0), O("超采样", 0x23), O("2x 超采样", 0x14), O("4x 超采样", 0x24), O("8x 超采样", 0x34),
-                    O("2x 稀疏网格超采样", 0x18), O("4x 稀疏网格超采样", 0x28), O("8x 稀疏网格超采样", 0x38)),
+                    O("Off / Multisample", 0), O("Supersampling", 0x23), O("2x Supersampling", 0x14), O("4x Supersampling", 0x24), O("8x Supersampling", 0x34),
+                    O("2x Sparse Grid Supersampling", 0x18), O("4x Sparse Grid Supersampling", 0x28), O("8x Sparse Grid Supersampling", 0x38)),
             },
 
             new()
             {
-                Key = "aniso", Group = tex, Name = "各向异性过滤", Id = 0x10D2BB16, DefaultValue = 0,
+                Key = "aniso", Group = tex, Name = "Anisotropic filtering", Id = 0x10D2BB16, DefaultValue = 0,
                 CompanionId = 0x101E61A9,
-                Description = "提高倾斜视角下纹理的清晰度。级别越高，远处地面和墙面越清晰，性能开销也越大。",
-                Options = Map(O("应用程序控制", 0), O("关", 1), O("2x", 2), O("4x", 3), O("8x", 4), O("16x", 5)),
+                Description = "Improves texture clarity at oblique angles. Higher levels sharpen distant floors and walls at a higher performance cost.",
+                Options = Map(O("Application-controlled", 0), O("Off", 1), O("2x", 2), O("4x", 3), O("8x", 4), O("16x", 5)),
                 PrimaryValue = v => v == 0 ? 0u : 1u,
                 CompanionValue = v => v switch { 1 => 0u, 2 => 2u, 3 => 4u, 4 => 8u, 5 => 16u, _ => 0u },
                 ReadValue = (primary, level) => primary == 0 ? 0u : level == 2 ? 2u : level == 4 ? 3u : level == 8 ? 4u : level == 16 ? 5u : 1u,
             },
             new()
             {
-                Key = "tex_quality", Group = tex, Name = "纹理过滤 - 质量", Id = 0x00CE2691, DefaultValue = 0,
-                Description = "在纹理过滤质量与性能之间取舍。“高质量”启用三线性过滤与各向异性采样优化。",
-                Options = Map(O("高质量", 0xFFFFFFF6), O("质量", 0), O("性能", 0x0A), O("高性能", 0x14)),
+                Key = "tex_quality", Group = tex, Name = "Texture filtering - Quality", Id = 0x00CE2691, DefaultValue = 0,
+                Description = "Balances texture filtering quality and performance. High Quality enables trilinear and anisotropic sampling optimizations.",
+                Options = Map(O("High quality", 0xFFFFFFF6), O("Quality", 0), O("Performance", 0x0A), O("High performance", 0x14)),
             },
             new()
             {
-                Key = "trilinear_opt", Group = tex, Name = "纹理过滤 - 三线性优化", Id = 0x002ECAF2, DefaultValue = 0,
-                Description = "启用后可以提升纹理过滤性能，但可能轻微降低画面质量。",
-                Options = Map(O("关", 0), O("开", 1)),
+                Key = "trilinear_opt", Group = tex, Name = "Texture filtering - Trilinear optimization", Id = 0x002ECAF2, DefaultValue = 0,
+                Description = "Improves texture filtering performance, with a possible slight reduction in image quality.",
+                Options = Map(O("Off", 0), O("On", 1)),
             },
             new()
             {
-                Key = "neg_lod", Group = tex, Name = "纹理过滤 - 负 LOD 偏移", Id = 0x0019BB68, DefaultValue = 0,
-                Description = "允许负 LOD 偏移让纹理更锐利，但可能增加闪烁和锯齿。“锁定”更保守。",
-                Options = Map(O("允许", 0), O("锁定", 1)),
+                Key = "neg_lod", Group = tex, Name = "Texture filtering - Negative LOD bias", Id = 0x0019BB68, DefaultValue = 0,
+                Description = "Allows negative LOD bias for sharper textures, which may increase shimmering and aliasing. Clamp is more conservative.",
+                Options = Map(O("Allow", 0), O("Clamp", 1)),
             },
 
             new()
             {
-                Key = "ao", Group = ao, Name = "环境光遮蔽", Id = 0x00667329, DefaultValue = 0,
+                Key = "ao", Group = ao, Name = "Ambient occlusion", Id = 0x00667329, DefaultValue = 0,
                 CompanionId = 0x00664339,
-                Description = "在物体接触处和角落添加柔和阴影，增强画面立体感。会明显增加显卡负担。",
-                Options = Map(O("关", 0), O("低", 1), O("中", 2), O("高", 3)),
+                Description = "Adds soft shadows where objects meet and in corners for more depth. Noticeably increases GPU load.",
+                Options = Map(O("Off", 0), O("Low", 1), O("Medium", 2), O("High", 3)),
                 PrimaryValue = v => v,
                 CompanionValue = v => v == 0 ? null : 1u,
             },
@@ -166,7 +166,7 @@ public static class DrsCatalog
         return list;
     }
 
-    public static readonly IReadOnlyList<string> Groups = new[] { "性能与延迟", "抗锯齿", "纹理过滤", "环境光遮蔽" };
+    public static readonly IReadOnlyList<string> Groups = new[] { "Performance & Latency", "Anti-aliasing", "Texture Filtering", "Ambient occlusion" };
 }
 
 /// <summary>Driver Settings (DRS) access: global 3D settings and per-application profiles.</summary>
@@ -235,7 +235,7 @@ public static class NvDrs
         _enumApps = TryD<F_EnumApplications>(0x7FA2173A, "EnumApplications", missing);
         _findProfile = TryD<F_FindProfile>(0x7E4A9A0B, "FindProfile", missing);
         _enumAvailableIds = TryD<F_EnumAvailableSettingIds>(0xF020614A, "EnumAvailableSettingIds", missing);
-        _initError = missing.Count == 0 ? null : "当前驱动缺少 DRS 接口：" + string.Join(", ", missing);
+        _initError = missing.Count == 0 ? null : Loc.T("Current driver is missing DRS interfaces:") + " " + string.Join(", ", missing);
         if (_initError != null) Logger.Error(_initError);
     }
 
@@ -309,9 +309,9 @@ public static class NvDrs
         {
             EnsureAvailable();
             int st = _createSession!(out IntPtr s);
-            if (st != 0) throw new NvApiException("无法打开 NVIDIA 驱动设置会话", st);
+            if (st != 0) throw new NvApiException("Unable to open an NVIDIA driver settings session", st);
             st = _load!(s);
-            if (st != 0) { _destroy!(s); throw new NvApiException("无法读取 NVIDIA 驱动设置", st); }
+            if (st != 0) { _destroy!(s); throw new NvApiException("Unable to read NVIDIA driver settings", st); }
             return new Session(s);
         }
         public void Dispose() { if (Handle != IntPtr.Zero) { _destroy!(Handle); Handle = IntPtr.Zero; } }
@@ -322,7 +322,7 @@ public static class NvDrs
         if (profileName == null)
         {
             int st = _getGlobal!(session, out IntPtr g);
-            if (st != 0 || g == IntPtr.Zero) throw new NvApiException("无法获取全局设置配置", st);
+            if (st != 0 || g == IntPtr.Zero) throw new NvApiException("Unable to get the global settings profile", st);
             return g;
         }
         IntPtr ptr = Marshal.AllocHGlobal(Marshal.SizeOf<UniStr>());
@@ -330,7 +330,7 @@ public static class NvDrs
         {
             Marshal.StructureToPtr(new UniStr { Value = profileName }, ptr, false);
             int st = _findProfile!(session, ptr, out IntPtr p);
-            if (st != 0 || p == IntPtr.Zero) throw new NvApiException(Loc.F("找不到程序配置“{0}”", profileName), st);
+            if (st != 0 || p == IntPtr.Zero) throw new NvApiException(Loc.F("Program profile “{0}” not found", profileName), st);
             return p;
         }
         finally { Marshal.FreeHGlobal(ptr); }
@@ -344,7 +344,7 @@ public static class NvDrs
         {
             Marshal.StructureToPtr(info, ptr, false);
             int st = _getInfo!(session, profile, ptr);
-            if (st != 0) throw new NvApiException("无法读取配置信息", st);
+            if (st != 0) throw new NvApiException("Unable to read profile information", st);
             return Marshal.PtrToStructure<DRSProfileV1>(ptr);
         }
         finally { Marshal.FreeHGlobal(ptr); }
@@ -359,7 +359,7 @@ public static class NvDrs
             Marshal.StructureToPtr(s, ptr, false);
             int st = _getSetting!(session, profile, id, ptr);
             if (st == -160) return (null, 3);
-            if (st != 0) throw new NvApiException(Loc.F("读取 3D 设置 0x{0:X8} 失败", id), st);
+            if (st != 0) throw new NvApiException(Loc.F("Failed to read 3D setting 0x{0:X8}", id), st);
             s = Marshal.PtrToStructure<DRSSettingV1>(ptr);
             return (BitConverter.ToUInt32(s.Current, 0), s.Location);
         }
@@ -369,7 +369,7 @@ public static class NvDrs
     private static void DeleteSetting(IntPtr session, IntPtr profile, uint id)
     {
         int st = _deleteSetting!(session, profile, id);
-        if (st != 0 && st != -160) throw new NvApiException(Loc.F("清除 3D 设置 0x{0:X8} 失败", id), st);
+        if (st != 0 && st != -160) throw new NvApiException(Loc.F("Failed to delete 3D setting 0x{0:X8}", id), st);
     }
 
     private static void SetDword(IntPtr session, IntPtr profile, uint id, uint? value)
@@ -387,7 +387,7 @@ public static class NvDrs
         {
             Marshal.StructureToPtr(s, ptr, false);
             int st = _setSetting!(session, profile, ptr);
-            if (st != 0) throw new NvApiException(Loc.F("写入 3D 设置 0x{0:X8} 失败", id), st);
+            if (st != 0) throw new NvApiException(Loc.F("Failed to write 3D setting 0x{0:X8}", id), st);
         }
         finally { Marshal.FreeHGlobal(ptr); }
     }
@@ -395,7 +395,7 @@ public static class NvDrs
     private static void Save(IntPtr session)
     {
         int st = _save!(session);
-        if (st != 0) throw new NvApiException("保存 NVIDIA 驱动设置失败", st);
+        if (st != 0) throw new NvApiException("Failed to save NVIDIA driver settings", st);
     }
 
     // ---------- public async API ----------
@@ -413,7 +413,7 @@ public static class NvDrs
                 try
                 {
                     int st = _enumAvailableIds!(buffer, ref count);
-                    if (st != 0) throw new NvApiException("无法读取驱动支持的 3D 设置列表", st);
+                    if (st != 0) throw new NvApiException("Unable to read the driver's supported 3D settings list", st);
                     var set = new HashSet<uint>();
                     for (uint i = 0; i < count; i++)
                         set.Add((uint)Marshal.ReadInt32(buffer, (int)i * 4));
@@ -507,7 +507,7 @@ public static class NvDrs
             {
                 using var s = Session.Open();
                 int st = _getNum!(s.Handle, out uint count);
-                if (st != 0) throw new NvApiException("无法枚举 NVIDIA 程序配置", st);
+                if (st != 0) throw new NvApiException("Unable to enumerate NVIDIA program profiles", st);
 
                 var list = new List<DrsProfileInfo>();
                 for (uint i = 0; i < count; i++)
@@ -560,7 +560,7 @@ public static class NvDrs
             {
                 using var s = Session.Open();
                 string baseName = string.IsNullOrWhiteSpace(friendlyName) ? Path.GetFileNameWithoutExtension(exePath) : friendlyName.Trim();
-                if (string.IsNullOrWhiteSpace(baseName)) baseName = "新程序";
+                if (string.IsNullOrWhiteSpace(baseName)) baseName = "New program";
                 string name = baseName;
                 for (int i = 2; i < 100 && FindProfileOrZero(s.Handle, name) != IntPtr.Zero; i++) name = $"{baseName} ({i})";
 
@@ -572,7 +572,7 @@ public static class NvDrs
                     var np = new DRSProfileV1 { Version = ProfileVer, Name = name, GpuSupport = 7, IsPredefined = 0, NumApps = 0, NumSettings = 0 };
                     Marshal.StructureToPtr(np, pi, false);
                     int st = _createProfile!(s.Handle, pi, out created);
-                    if (st != 0 || created == IntPtr.Zero) throw new NvApiException("创建程序配置失败", st);
+                    if (st != 0 || created == IntPtr.Zero) throw new NvApiException("Failed to create program profile", st);
 
                     var app = new DRSApplicationV1
                     {
@@ -582,7 +582,7 @@ public static class NvDrs
                     appPtr = Marshal.AllocHGlobal(Marshal.SizeOf<DRSApplicationV1>());
                     Marshal.StructureToPtr(app, appPtr, false);
                     st = _createApp!(s.Handle, created, appPtr);
-                    if (st != 0) throw new NvApiException("无法将程序添加到配置", st);
+                    if (st != 0) throw new NvApiException("Unable to add the program to the profile", st);
 
                     Save(s.Handle);
                     return name;
@@ -621,9 +621,9 @@ public static class NvDrs
                 using var s = Session.Open();
                 IntPtr p = FindProfile(s.Handle, name);
                 var info = GetInfo(s.Handle, p);
-                if (info.IsPredefined != 0) throw new NvApiException("NVIDIA 预设配置不能删除", -158);
+                if (info.IsPredefined != 0) throw new NvApiException("NVIDIA preset profiles cannot be deleted", -158);
                 int st = _deleteProfile!(s.Handle, p);
-                if (st != 0) throw new NvApiException("删除程序配置失败", st);
+                if (st != 0) throw new NvApiException("Failed to delete program profile", st);
                 Save(s.Handle);
             }
         });

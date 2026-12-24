@@ -98,14 +98,14 @@ public sealed partial class MainWindow : Window
             IsMonitoringPaused = () => _monitoringPaused,
             CheckForUpdates = CheckForUpdatesFromTray,
             Exit = ExitFromTray,
-        }, Loc.T("NV Panel · 实时监控"));
+        }, Loc.T("NV Panel · Live monitoring"));
         ThemeManager.Apply(AppSettings.Current.ThemeMode, AppSettings.Current.AccentColor, AppSettings.Current.ColorfulPalette);
         ApplyThemeToShell();
 
         // Fan nav content is built in code because it uses the custom vector icon.
         var fanNavContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         fanNavContent.Children.Add(_fanNavIcon);
-        _fanNavText = new TextBlock { Text = "风扇", FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        _fanNavText = new TextBlock { Text = "Fan", FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         fanNavContent.Children.Add(_fanNavText);
         NavFan.Content = fanNavContent;
 
@@ -301,7 +301,7 @@ public sealed partial class MainWindow : Window
         if (!_trayHintShown)
         {
             _trayHintShown = true;
-            _tray?.ShowBalloon("NV Panel", Loc.T("NV Panel 仍在后台实时监控，右键托盘图标可退出。"));
+            _tray?.ShowBalloon("NV Panel", Loc.T("NV Panel is still monitoring in the background. Right-click the tray icon to exit."));
         }
     }
 
@@ -344,8 +344,8 @@ public sealed partial class MainWindow : Window
             // Safety: never leave a manual fan / fan curve running without the 85°C watchdog.
             _advanced?.StopAdvancedControls();
             _timer.Stop();
-            SideStatusText.Text = Loc.T("实时监控已暂停");
-            _lastTrayTooltip = "NV Panel · " + Loc.T("已暂停");
+            SideStatusText.Text = Loc.T("Live monitoring paused");
+            _lastTrayTooltip = "NV Panel · " + Loc.T("Paused");
             _tray?.SetTooltip(_lastTrayTooltip);
             _mini?.UpdateTelemetry(null, true);
         }
@@ -415,31 +415,31 @@ public sealed partial class MainWindow : Window
 
     private void ApplyChromeText()
     {
-        Title = Loc.T("NV Panel — NVIDIA 控制面板");
-        TitleBarBadgeText.Text = Loc.T("NVIDIA 显卡控制台");
-        SideHeaderText.Text = Loc.T("控制中心");
-        NavOverviewText.Text = Loc.T("概览");
-        NavMonitorText.Text = Loc.T("监控");
-        NavDisplayText.Text = Loc.T("显示");
-        NavSettingsText.Text = Loc.T("3D 设置");
-        _fanNavText.Text = Loc.T("风扇");
-        NavAboutText.Text = Loc.T("驱动程序");
-        NavAdvancedText.Text = Loc.T("高级控制");
-        NavPanelSettingsText.Text = Loc.T("面板设置");
+        Title = Loc.T("NV Panel — NVIDIA Control Panel");
+        TitleBarBadgeText.Text = Loc.T("NVIDIA Control Panel");
+        SideHeaderText.Text = Loc.T("Control Center");
+        NavOverviewText.Text = Loc.T("Overview");
+        NavMonitorText.Text = Loc.T("Monitor");
+        NavDisplayText.Text = Loc.T("Display");
+        NavSettingsText.Text = Loc.T("3D Settings");
+        _fanNavText.Text = Loc.T("Fan");
+        NavAboutText.Text = Loc.T("Driver");
+        NavAdvancedText.Text = Loc.T("Advanced Controls");
+        NavPanelSettingsText.Text = Loc.T("Panel Settings");
         SideFooterText.Text = BuildFooterText();
         _lastTrayTooltip = "";
     }
 
     private string BuildFooterText()
     {
-        if (_monitoringPaused) return $"v{AppVersion.Display} · {Loc.T("实时监控已暂停")}";
+        if (_monitoringPaused) return $"v{AppVersion.Display} · {Loc.T("Live monitoring paused")}";
         string interval = AppSettings.Current.MonitoringSpeed switch
         {
-            "slow" => Loc.T("2 秒"),
-            "fast" => Loc.T("0.5 秒"),
-            _ => Loc.T("1 秒"),
+            "slow" => Loc.T("2 s"),
+            "fast" => Loc.T("0.5 s"),
+            _ => Loc.T("1 s"),
         };
-        return $"v{AppVersion.Display} · {Loc.F("实时监控（每 {0}）", interval)}";
+        return $"v{AppVersion.Display} · {Loc.F("Live monitoring (every {0})", interval)}";
     }
 
     private void OnMonitoringChanged()
@@ -768,19 +768,19 @@ public sealed partial class MainWindow : Window
         var api = NvContext.Api;
         if (api == null)
         {
-            SideGpuName.Text = Loc.T("未检测到 NVIDIA 显卡");
+            SideGpuName.Text = Loc.T("No NVIDIA GPU detected");
             SideStatusDot.Fill = Palette.Red;
-            SideStatusText.Text = Loc.T("NVAPI 不可用");
+            SideStatusText.Text = Loc.T("NVAPI unavailable");
             SideStatusText.Foreground = Palette.Red;
             SideTempText.Text = "—";
-            SideUtilText.Text = NvContext.Error ?? Loc.T("NVAPI 不可用");
+            SideUtilText.Text = NvContext.Error ?? Loc.T("NVAPI unavailable");
             UpdateLiveSurfaces("—", "GPU —", "VRAM —");
             return;
         }
 
         SideGpuName.Text = api.Info.DisplayName;
         SideStatusDot.Fill = Palette.AccentBright;
-        SideStatusText.Text = Loc.T("NVAPI 已连接") + " · " + api.Info.DriverVersion;
+        SideStatusText.Text = Loc.T("NVAPI connected") + " · " + api.Info.DriverVersion;
         SideStatusText.Foreground = Palette.AccentBright;
 
         var t = NvContext.Telemetry;
@@ -788,8 +788,8 @@ public sealed partial class MainWindow : Window
         string temp = t.HasTemperature ? $"{t.TemperatureC}°C" : "—";
         SideTempText.Text = temp;
         SideUtilText.Text = t.HasUtilization
-            ? Loc.F("GPU {0}%  ·  显存 {1} MB", t.GpuUtilization.ToString("0"), t.MemoryUsedMB)
-            : t.HasMemory ? Loc.F("显存 {0} / {1} MB", t.MemoryUsedMB, t.MemoryTotalMB) : Loc.T("实时监控运行中");
+            ? Loc.F("GPU {0}%  ·  VRAM {1} MB", t.GpuUtilization.ToString("0"), t.MemoryUsedMB)
+            : t.HasMemory ? Loc.F("VRAM {0} / {1} MB", t.MemoryUsedMB, t.MemoryTotalMB) : Loc.T("Monitoring active");
 
         string util = t.HasUtilization ? $"GPU {t.GpuUtilization:0}%" : "GPU —";
         string vram = t.HasMemory ? $"VRAM {t.MemoryUsedMB} MB" : "VRAM —";

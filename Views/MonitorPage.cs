@@ -49,23 +49,23 @@ public sealed class MonitorPage : UserControl
         var page = Ui.V(14);
         scroll.Content = page;
 
-        var badge = Ui.Card(Ui.T("1 分钟历史", 12, Palette.TextSecondary, FontWeights.SemiBold, false), new Thickness(10, 4, 10, 4), radius: 8);
-        page.Children.Add(Ui.PageHeader("监控", "任务管理器风格的 GPU 实时监控；历史记录 1 分钟，采样频率跟随实时监控设置。", badge));
+        var badge = Ui.Card(Ui.T("1 min history", 12, Palette.TextSecondary, FontWeights.SemiBold, false), new Thickness(10, 4, 10, 4), radius: 8);
+        page.Children.Add(Ui.PageHeader("Monitor", "Task-Manager-style live GPU monitoring with a rolling 1-minute history; sampling rate follows the telemetry setting.", badge));
 
         // ---------- GPU utilization (full width) ----------
         _gpuValue.HorizontalAlignment = HorizontalAlignment.Right;
         _gpuSub.HorizontalAlignment = HorizontalAlignment.Right;
         _gpuGraph = new HistoryGraph(Palette.AccentBright.Color, 100, autoScale: false, minAutoMax: 100, v => $"{v:0}%", 150);
         var gpuCard = Ui.V(12);
-        gpuCard.Children.Add(BuildHeader("GPU", Palette.AccentBright, "GPU 利用率", "3D 引擎 / 帧缓冲 / 视频引擎 / 总线", _gpuValue, _gpuSub));
+        gpuCard.Children.Add(BuildHeader("GPU", Palette.AccentBright, "GPU utilization", "3D engine / framebuffer / video engine / bus", _gpuValue, _gpuSub));
         gpuCard.Children.Add(_gpuGraph);
 
         var engines = new Grid { ColumnSpacing = 14 };
         for (int i = 0; i < 4; i++) engines.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        AddEngineCell(engines, 0, "3D 引擎", _eng3d);
-        AddEngineCell(engines, 1, "帧缓冲", _engMemCtrl);
-        AddEngineCell(engines, 2, "视频引擎", _engVideo);
-        AddEngineCell(engines, 3, "总线", _engBus);
+        AddEngineCell(engines, 0, "3D engine", _eng3d);
+        AddEngineCell(engines, 1, "Framebuffer", _engMemCtrl);
+        AddEngineCell(engines, 2, "Video engine", _engVideo);
+        AddEngineCell(engines, 3, "Bus", _engBus);
         gpuCard.Children.Add(engines);
         page.Children.Add(Ui.Card(gpuCard, new Thickness(20, 16, 20, 16)));
 
@@ -80,7 +80,7 @@ public sealed class MonitorPage : UserControl
         _vramSub.HorizontalAlignment = HorizontalAlignment.Right;
         _vramGraph = new HistoryGraph(Palette.Blue.Color, 2048, autoScale: false, minAutoMax: 1, v => $"{v:0} MB", 132);
         var vramStack = Ui.V(10);
-        vramStack.Children.Add(BuildHeader("VRAM", Palette.Blue, "专用显存", "已用 / 总量", _vramValue, _vramSub));
+        vramStack.Children.Add(BuildHeader("VRAM", Palette.Blue, "Dedicated GPU memory", "Used / total", _vramValue, _vramSub));
         vramStack.Children.Add(_vramGraph);
         var vramCard = Ui.Card(vramStack, new Thickness(18, 16, 18, 16));
         Grid.SetColumn(vramCard, 0); Grid.SetRow(vramCard, 0);
@@ -90,7 +90,7 @@ public sealed class MonitorPage : UserControl
         _tempSub.HorizontalAlignment = HorizontalAlignment.Right;
         _tempGraph = new HistoryGraph(Palette.Amber.Color, 100, autoScale: false, minAutoMax: 100, v => $"{v:0}°C", 132);
         var tempStack = Ui.V(10);
-        tempStack.Children.Add(BuildHeader("TEMP", Palette.Amber, "GPU 温度", "核心传感器", _tempValue, _tempSub));
+        tempStack.Children.Add(BuildHeader("TEMP", Palette.Amber, "GPU temperature", "Core sensor", _tempValue, _tempSub));
         tempStack.Children.Add(_tempGraph);
         var tempCard = Ui.Card(tempStack, new Thickness(18, 16, 18, 16));
         Grid.SetColumn(tempCard, 1); Grid.SetRow(tempCard, 0);
@@ -101,7 +101,7 @@ public sealed class MonitorPage : UserControl
         _coreSub.HorizontalAlignment = HorizontalAlignment.Right;
         _coreGraph = new HistoryGraph(Palette.Purple.Color, 1000, autoScale: true, minAutoMax: 1000, v => $"{v:0} MHz", 132);
         var coreStack = Ui.V(10);
-        coreStack.Children.Add(BuildHeader("CLK", Palette.Purple, "核心频率", "实时核心频率", _coreValue, _coreSub));
+        coreStack.Children.Add(BuildHeader("CLK", Palette.Purple, "Core clock", "Live core clock", _coreValue, _coreSub));
         coreStack.Children.Add(_coreGraph);
         var coreCard = Ui.Card(coreStack, new Thickness(18, 16, 18, 16));
         Grid.SetColumn(coreCard, 0); Grid.SetRow(coreCard, 1);
@@ -112,7 +112,7 @@ public sealed class MonitorPage : UserControl
         _memSub.HorizontalAlignment = HorizontalAlignment.Right;
         _memGraph = new HistoryGraph(memColor, 1000, autoScale: true, minAutoMax: 1000, v => $"{v:0} MHz", 132);
         var memStack = Ui.V(10);
-        memStack.Children.Add(BuildHeader("MEM", new SolidColorBrush(memColor), "显存频率", "实时显存频率", _memValue, _memSub));
+        memStack.Children.Add(BuildHeader("MEM", new SolidColorBrush(memColor), "Memory clock", "Live memory clock", _memValue, _memSub));
         memStack.Children.Add(_memGraph);
         var memCard = Ui.Card(memStack, new Thickness(18, 16, 18, 16));
         Grid.SetColumn(memCard, 1); Grid.SetRow(memCard, 1);
@@ -200,7 +200,7 @@ public sealed class MonitorPage : UserControl
             "fast" => "0.5 s",
             _ => "1 s",
         };
-        _rateText.Text = Loc.F("历史记录 60 秒 · 刷新间隔 {0}（跟随实时监控采样速度）", interval);
+        _rateText.Text = Loc.F("60 s history · refresh every {0} (follows the telemetry sampling rate)", interval);
     }
 
     private void UpdateFromTelemetry()
@@ -220,7 +220,7 @@ public sealed class MonitorPage : UserControl
             if (s.GpuUtilization > peakGpu) peakGpu = s.GpuUtilization;
         }
         _gpuGraph.SetPoints(now, gpuPts);
-        _gpuSub.Text = t.HasUtilization ? Loc.F("60 秒峰值：{0}", $"{peakGpu:0}%") : Loc.T("未提供");
+        _gpuSub.Text = t.HasUtilization ? Loc.F("60 s peak: {0}", $"{peakGpu:0}%") : Loc.T("Not available");
         _eng3d.Text = t.HasUtilization ? $"{t.GpuUtilization:0}%" : "—";
         _engMemCtrl.Text = t.HasUtilization ? $"{t.MemoryUtilization:0}%" : "—";
         _engVideo.Text = t.HasUtilization ? $"{t.VideoUtilization:0}%" : "—";
@@ -239,8 +239,8 @@ public sealed class MonitorPage : UserControl
         if (t.MemoryTotalMB > 0) _vramGraph.SetFixedMax(t.MemoryTotalMB);
         _vramGraph.SetPoints(now, vramPts);
         _vramSub.Text = t.HasMemory
-            ? Loc.F("{0:0.#}% · 共享 {1} MB", t.MemoryTotalMB > 0 ? t.MemoryUsedMB * 100.0 / t.MemoryTotalMB : 0, t.SharedMemoryMB)
-            : Loc.T("未提供");
+            ? Loc.F("{0:0.#}% · shared {1} MB", t.MemoryTotalMB > 0 ? t.MemoryUsedMB * 100.0 / t.MemoryTotalMB : 0, t.SharedMemoryMB)
+            : Loc.T("Not available");
 
         // Temperature
         _tempValue.Text = t.HasTemperature ? $"{t.TemperatureC} °C" : "—";
@@ -253,7 +253,7 @@ public sealed class MonitorPage : UserControl
             if (s.TemperatureC > peakTemp) peakTemp = s.TemperatureC;
         }
         _tempGraph.SetPoints(now, tempPts);
-        _tempSub.Text = t.HasTemperature ? Loc.F("范围 {0}–{1}°C", t.TemperatureMin, t.TemperatureMax) : Loc.T("未提供");
+        _tempSub.Text = t.HasTemperature ? Loc.F("Range {0}–{1}°C", t.TemperatureMin, t.TemperatureMax) : Loc.T("Not available");
 
         // Core clock
         _coreValue.Text = t.HasClocks ? $"{t.CoreClockMHz} MHz" : "—";
@@ -266,7 +266,7 @@ public sealed class MonitorPage : UserControl
             if (s.CoreClockMHz > peakCore) peakCore = s.CoreClockMHz;
         }
         _coreGraph.SetPoints(now, corePts);
-        _coreSub.Text = t.HasClocks ? Loc.F("60 秒峰值：{0}", $"{peakCore:0} MHz") : Loc.T("未提供");
+        _coreSub.Text = t.HasClocks ? Loc.F("60 s peak: {0}", $"{peakCore:0} MHz") : Loc.T("Not available");
 
         // Memory clock
         _memValue.Text = t.HasClocks ? $"{t.MemoryClockMHz} MHz" : "—";
@@ -279,7 +279,7 @@ public sealed class MonitorPage : UserControl
             if (s.MemoryClockMHz > peakMem) peakMem = s.MemoryClockMHz;
         }
         _memGraph.SetPoints(now, memPts);
-        _memSub.Text = t.HasClocks ? Loc.F("60 秒峰值：{0}", $"{peakMem:0} MHz") : Loc.T("未提供");
+        _memSub.Text = t.HasClocks ? Loc.F("60 s peak: {0}", $"{peakMem:0} MHz") : Loc.T("Not available");
     }
 }
 

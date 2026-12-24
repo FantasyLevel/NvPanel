@@ -9,7 +9,7 @@ public sealed class AppSettings
     public string Language { get; set; } = "en-US"; // "en-US" (default) or "zh-CN"
     public string ThemeMode { get; set; } = "dark"; // "auto", "light" or "dark"
     public string AccentColor { get; set; } = "#76B900"; // "#RRGGBB"
-    /// <summary>True: "彩色配置" (blue/amber/purple category colours + green accent). False: monochrome UI using AccentColor only.</summary>
+    /// <summary>True: "Colorful" (blue/amber/purple category colours + green accent). False: monochrome UI using AccentColor only.</summary>
     public bool ColorfulPalette { get; set; } = true;
     /// <summary>"slow" = 2s, "normal" = 1s (default), "fast" = 0.5s.</summary>
     public string MonitoringSpeed { get; set; } = "normal";
@@ -125,7 +125,7 @@ public sealed class AppSettings
         ThemeChanged?.Invoke();
     }
 
-    /// <summary>Selects the "彩色配置" palette: category colours (blue / amber / purple) with NVIDIA green accent.</summary>
+    /// <summary>Selects the "Colorful" palette: category colours (blue / amber / purple) with NVIDIA green accent.</summary>
     public static void SetColorfulPalette()
     {
         if (Current.ColorfulPalette && string.Equals(Current.AccentColor, "#76B900", StringComparison.OrdinalIgnoreCase)) return;

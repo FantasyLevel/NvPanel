@@ -25,7 +25,7 @@ public static class Palette
     public static SolidColorBrush B(string hex, byte alpha = 255) => new(C(hex, alpha));
 
     public static bool IsLight { get; internal set; }
-    /// <summary>True = 彩色配置 (category colours), False = monochrome using AccentColor only.</summary>
+    /// <summary>True = Colorful palette (category colours), False = monochrome using AccentColor only.</summary>
     public static bool IsColorful { get; internal set; } = true;
     public static Color AccentColor { get; internal set; } = C("#76B900");
 

@@ -201,21 +201,21 @@ internal sealed class TrayIcon : IDisposable
         IntPtr themeMenu = CreatePopupMenu();
         if (themeMenu != IntPtr.Zero)
         {
-            AppendMenuW(themeMenu, MF_STRING | (theme == "auto" ? MF_CHECKED : 0), (UIntPtr)ID_THEME_AUTO, Loc.T("自动"));
-            AppendMenuW(themeMenu, MF_STRING | (theme == "light" ? MF_CHECKED : 0), (UIntPtr)ID_THEME_LIGHT, Loc.T("浅色"));
-            AppendMenuW(themeMenu, MF_STRING | (theme == "dark" ? MF_CHECKED : 0), (UIntPtr)ID_THEME_DARK, Loc.T("深色"));
+            AppendMenuW(themeMenu, MF_STRING | (theme == "auto" ? MF_CHECKED : 0), (UIntPtr)ID_THEME_AUTO, Loc.T("Auto"));
+            AppendMenuW(themeMenu, MF_STRING | (theme == "light" ? MF_CHECKED : 0), (UIntPtr)ID_THEME_LIGHT, Loc.T("Light"));
+            AppendMenuW(themeMenu, MF_STRING | (theme == "dark" ? MF_CHECKED : 0), (UIntPtr)ID_THEME_DARK, Loc.T("Dark"));
         }
 
-        AppendMenuW(menu, MF_STRING, (UIntPtr)ID_OPEN, Loc.T("打开主界面"));
-        AppendMenuW(menu, MF_STRING, (UIntPtr)ID_SETTINGS, Loc.T("面板设置"));
-        AppendMenuW(menu, MF_STRING | (miniVisible ? MF_CHECKED : 0), (UIntPtr)ID_MINIBAR, Loc.T("显示迷你监控条"));
+        AppendMenuW(menu, MF_STRING, (UIntPtr)ID_OPEN, Loc.T("Open NV Panel"));
+        AppendMenuW(menu, MF_STRING, (UIntPtr)ID_SETTINGS, Loc.T("Panel Settings"));
+        AppendMenuW(menu, MF_STRING | (miniVisible ? MF_CHECKED : 0), (UIntPtr)ID_MINIBAR, Loc.T("Show mini monitor"));
         AppendMenuW(menu, MF_SEPARATOR, UIntPtr.Zero, null);
         if (themeMenu != IntPtr.Zero)
-            AppendMenuW(menu, MF_POPUP, (UIntPtr)themeMenu.ToInt64(), Loc.T("主题模式"));
-        AppendMenuW(menu, MF_STRING | (paused ? MF_CHECKED : 0), (UIntPtr)ID_PAUSE, paused ? Loc.T("恢复监控") : Loc.T("暂停监控"));
-        AppendMenuW(menu, MF_STRING, (UIntPtr)ID_CHECK_UPDATES, Loc.T("检查更新…"));
+            AppendMenuW(menu, MF_POPUP, (UIntPtr)themeMenu.ToInt64(), Loc.T("Theme mode"));
+        AppendMenuW(menu, MF_STRING | (paused ? MF_CHECKED : 0), (UIntPtr)ID_PAUSE, paused ? Loc.T("Resume monitoring") : Loc.T("Pause monitoring"));
+        AppendMenuW(menu, MF_STRING, (UIntPtr)ID_CHECK_UPDATES, Loc.T("Check for updates…"));
         AppendMenuW(menu, MF_SEPARATOR, UIntPtr.Zero, null);
-        AppendMenuW(menu, MF_STRING, (UIntPtr)ID_EXIT, Loc.T("退出"));
+        AppendMenuW(menu, MF_STRING, (UIntPtr)ID_EXIT, Loc.T("Exit"));
 
         GetCursorPos(out POINT pt);
         SetForegroundWindow(hwnd);

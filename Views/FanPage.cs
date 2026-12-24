@@ -9,11 +9,11 @@ namespace NvPanel.Views;
 
 public sealed class FanPage : UserControl
 {
-    private readonly Border _headerBadge = Ui.Badge("检测中", Palette.TextSecondary);
-    private readonly TextBlock _headerBadgeText = Ui.T("检测中", 11.5, Palette.TextSecondary, FontWeights.SemiBold, false);
+    private readonly Border _headerBadge = Ui.Badge("Detecting", Palette.TextSecondary);
+    private readonly TextBlock _headerBadgeText = Ui.T("Detecting", 11.5, Palette.TextSecondary, FontWeights.SemiBold, false);
 
     private readonly Border _unsupportedCard;
-    private readonly TextBlock _unsupportedTitle = Ui.T("当前显卡 / 驱动不支持风扇控制", 17, Palette.TextPrimary, FontWeights.SemiBold);
+    private readonly TextBlock _unsupportedTitle = Ui.T("Fan control is not supported by this GPU / driver", 17, Palette.TextPrimary, FontWeights.SemiBold);
     private readonly TextBlock _unsupportedDetail = Ui.T("", 12.5, Palette.TextSecondary);
     private readonly TextBlock _unsupportedDetect = Ui.T("", 12, Palette.TextTertiary);
     private readonly Border _supportedPanel;
@@ -25,7 +25,7 @@ public sealed class FanPage : UserControl
     private readonly TextBlock _fanPercent = Ui.T("50%", 38, Palette.AccentBright, FontWeights.SemiBold, false);
     private readonly TextBlock _fanDesc = Ui.T("", 12.5, Palette.TextSecondary);
     private readonly Slider _fanSlider = new() { Minimum = 30, Maximum = 100, StepFrequency = 1, IsThumbToolTipEnabled = false };
-    private readonly TextBlock _scaleMin = Ui.T("最低 30%", 11.5, Palette.TextTertiary, null, false);
+    private readonly TextBlock _scaleMin = Ui.T("Min 30%", 11.5, Palette.TextTertiary, null, false);
     private readonly TextBlock _scaleMax = Ui.T("100%", 11.5, Palette.TextTertiary, null, false);
     private readonly Button _applyButton;
     private readonly Button _autoButton;
@@ -50,7 +50,7 @@ public sealed class FanPage : UserControl
         var page = Ui.V(14);
         scroll.Content = page;
 
-        page.Children.Add(Ui.PageHeader("风扇", "实时风扇转速与手动控制；只对驱动实际开放风扇接口的显卡生效", _headerBadge));
+        page.Children.Add(Ui.PageHeader("Fan", "Live fan speed and manual control; only available when the driver exposes fan control", _headerBadge));
 
         // ---------- unsupported card ----------
         var unHead = Ui.H(12);
@@ -61,7 +61,7 @@ public sealed class FanPage : UserControl
         unStack.Children.Add(unHead);
         unStack.Children.Add(_unsupportedDetail);
         unStack.Children.Add(_unsupportedDetect);
-        var unNote = Ui.T("这在笔记本上非常常见：风扇由主板 EC（嵌入式控制器）管理，NVAPI 只暴露温度，不提供转速或手动控制。\n本页会自动检测：一旦驱动返回风扇转速或控制接口，下面的控制面板就会启用，无需修改设置。", 12, Palette.TextTertiary);
+        var unNote = Ui.T("This is very common on laptops: the fan is managed by the motherboard EC (embedded controller), and NVAPI only exposes temperature, not fan speed or manual control.\nThis page detects capabilities automatically; as soon as the driver returns fan speed or control interfaces, the controls below become available without any settings change.", 12, Palette.TextTertiary);
         unNote.Margin = new Thickness(0, 4, 0, 0);
         unStack.Children.Add(unNote);
         _unsupportedCard = Ui.Card(unStack, new Thickness(22, 20, 22, 20));
@@ -75,16 +75,16 @@ public sealed class FanPage : UserControl
         // stats
         var stats = new Grid { ColumnSpacing = 14 };
         for (int i = 0; i < 4; i++) stats.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        stats.Children.Add(StatCard(0, "RPM", Palette.AccentBright, "当前转速", _fanRpm, "RPM"));
-        stats.Children.Add(StatCard(1, "PWM", Palette.Blue, "当前档位", _fanLevel, "%"));
-        stats.Children.Add(StatCard(2, "MODE", Palette.Amber, "控制模式", _fanMode, ""));
-        stats.Children.Add(StatCard(3, "FAN", Palette.Purple, "风扇数量", _fanCount, "个"));
+        stats.Children.Add(StatCard(0, "RPM", Palette.AccentBright, "Current speed", _fanRpm, "RPM"));
+        stats.Children.Add(StatCard(1, "PWM", Palette.Blue, "Current duty", _fanLevel, "%"));
+        stats.Children.Add(StatCard(2, "MODE", Palette.Amber, "Control mode", _fanMode, ""));
+        stats.Children.Add(StatCard(3, "FAN", Palette.Purple, "Fan count", _fanCount, "fans"));
         supported.Children.Add(stats);
 
         // control card
-        _applyButton = Ui.PrimaryButton("应用手动转速", "\uE73E");
+        _applyButton = Ui.PrimaryButton("Apply manual speed", "\uE73E");
         _applyButton.Click += ApplyButton_Click;
-        _autoButton = Ui.GhostButton("恢复自动控制", "\uE777");
+        _autoButton = Ui.GhostButton("Restore automatic", "\uE777");
         _autoButton.Click += AutoButton_Click;
         _fanSlider.ValueChanged += Slider_ValueChanged;
 
@@ -93,8 +93,8 @@ public sealed class FanPage : UserControl
         controlHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         controlHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var headTexts = Ui.V(2);
-        headTexts.Children.Add(Ui.T("风扇控制", 15, Palette.TextPrimary, FontWeights.SemiBold, false));
-        headTexts.Children.Add(Ui.T("手动设定所有风扇的目标转速百分比", 11.5, Palette.TextTertiary, false));
+        headTexts.Children.Add(Ui.T("Fan Control", 15, Palette.TextPrimary, FontWeights.SemiBold, false));
+        headTexts.Children.Add(Ui.T("Set a target duty cycle for all fans", 11.5, Palette.TextTertiary, false));
         controlHead.Children.Add(headTexts);
         Grid.SetColumn(_modeBadgeHost, 1);
         controlHead.Children.Add(_modeBadgeHost);
@@ -135,7 +135,7 @@ public sealed class FanPage : UserControl
 
         // per-fan detail + safety
         var detailStack = Ui.V(0);
-        detailStack.Children.Add(Ui.T("风扇明细", 15, Palette.TextPrimary, FontWeights.SemiBold, false));
+        detailStack.Children.Add(Ui.T("Fan Details", 15, Palette.TextPrimary, FontWeights.SemiBold, false));
         detailStack.Children.Add(Ui.Divider(10, 4));
         detailStack.Children.Add(_fansPanel);
         supported.Children.Add(Ui.Card(detailStack, new Thickness(20, 16, 20, 12)));
@@ -143,9 +143,9 @@ public sealed class FanPage : UserControl
         var safety = Ui.V(6);
         var safetyHead = Ui.H(8);
         safetyHead.Children.Add(Ui.Icon("\uE7BA", 14, Palette.Amber));
-        safetyHead.Children.Add(Ui.T("风扇控制的安全机制", 13.5, Palette.TextPrimary, FontWeights.SemiBold, false));
+        safetyHead.Children.Add(Ui.T("Fan control safety", 13.5, Palette.TextPrimary, FontWeights.SemiBold, false));
         safety.Children.Add(safetyHead);
-        safety.Children.Add(Ui.T("· 手动档位最低限制为 30%（若驱动要求更高则取驱动下限），避免低转速导致过热。\n· 手动风扇仅在本次 NV Panel 运行期间生效；正常退出程序或点击“恢复自动控制”时，会恢复驱动默认风扇策略。\n· 当 GPU 温度达到 85°C 时，看门狗会自动恢复自动风扇控制，并在本页提示。\n· 如果程序被任务管理器强制结束或崩溃，驱动可能保留手动设置；此时重新打开 NV Panel 点击“恢复自动控制”，或重启电脑即可恢复。", 12, Palette.TextSecondary));
+        safety.Children.Add(Ui.T("· Manual duty is limited to a minimum of 30% (or the driver's higher minimum) to avoid overheating.\n· Manual fan control is active only during this NV Panel session; exiting normally or clicking Restore Automatic returns to the driver's default fan policy.\n· If the GPU reaches 85°C, a watchdog automatically restores automatic control and shows a notice on this page.\n· If the app is force-closed or crashes, the driver may keep the manual setting; reopen NV Panel and click Restore Automatic, or restart the PC.", 12, Palette.TextSecondary));
         supported.Children.Add(Ui.Card(safety, new Thickness(20, 16, 20, 16)));
 
         Content = root;
@@ -228,7 +228,7 @@ public sealed class FanPage : UserControl
         bool canControl = api != null && t.CanControlFan;
 
         SetBadgeText(_headerBadge, _headerBadgeText,
-            t.FanBackend.Length > 0 ? t.FanBackend : (api == null ? "NVAPI 不可用" : "未检测到风扇"),
+            t.FanBackend.Length > 0 ? t.FanBackend : (api == null ? "NVAPI unavailable" : "No fan detected"),
             t.FanBackend.Length > 0 ? Palette.AccentBright : Palette.TextSecondary);
 
         _unsupportedCard.SetVisible(!canControl);
@@ -236,17 +236,17 @@ public sealed class FanPage : UserControl
 
         if (!canControl)
         {
-            _unsupportedTitle.Text = t.HasFan ? Loc.T("当前驱动只允许读取风扇转速") : Loc.T("当前显卡 / 驱动不支持风扇控制");
+            _unsupportedTitle.Text = t.HasFan ? Loc.T("This driver only allows reading fan speed") : Loc.T("Fan control is not supported by this GPU / driver");
             _unsupportedDetail.Text = api == null
-                ? Loc.F("NVAPI 初始化失败：{0}", NvContext.Error ?? Loc.T("未知错误"))
+                ? Loc.F("NVAPI initialization failed: {0}", NvContext.Error ?? Loc.T("Unknown error"))
                 : t.HasFan
-                    ? Loc.F("已检测到风扇转速来源：{0}，当前 {1} RPM，但驱动没有开放手动转速控制接口（NVAPI FanCoolers GetControl / SetControl 不可用）。", t.FanBackend, t.FanRpm)
-                    : Loc.T("NVAPI 没有返回风扇转速，也没有开放风扇控制接口。");
+                    ? Loc.F("Fan speed source: {0}, currently {1} RPM, but the driver does not expose manual fan control (NVAPI FanCoolers GetControl / SetControl unavailable).", t.FanBackend, t.FanRpm)
+                    : Loc.T("NVAPI returned no fan speed and did not expose fan control.");
             _unsupportedDetect.Text = api == null
                 ? ""
-                : Loc.F("能力检测：转速读取 {0}  ·  控制接口 {1}  ·  NVIDIA FanCoolers {2} 个风扇",
-                    t.HasFan ? Loc.F("可用（{0} RPM）", t.FanRpm) : Loc.T("不可用"),
-                    t.CanControlFan ? Loc.T("可用") : Loc.T("不可用"),
+                : Loc.F("Capabilities: tachometer {0}  ·  control {1}  ·  NVIDIA FanCoolers: {2}",
+                    t.HasFan ? Loc.F("Available ({0} RPM)", t.FanRpm) : Loc.T("Unavailable"),
+                    t.CanControlFan ? Loc.T("Available") : Loc.T("Unavailable"),
                     t.FanCount);
             return;
         }
@@ -265,21 +265,21 @@ public sealed class FanPage : UserControl
         _loadingSlider = false;
         int shown = (int)Math.Round(_fanSlider.Value);
         _fanPercent.Text = $"{shown}%";
-        _fanDesc.Text = NvContext.FanManualActive ? Loc.T("手动设定值（未应用更改）") : _dirty ? Loc.T("手动设定值（点击“应用手动转速”生效）") : Loc.T("当前风扇目标档位");
-        if (!_dirty) _fanDesc.Text = NvContext.FanManualActive ? Loc.F("本程序手动控制中（{0}%）", NvContext.FanManualLevel) : Loc.T("当前由驱动自动控制");
-        _scaleMin.Text = Loc.F("最低 {0}%", min);
+        _fanDesc.Text = NvContext.FanManualActive ? Loc.T("Manual target (not applied)") : _dirty ? Loc.T("Manual target (click Apply to take effect)") : Loc.T("Current fan target");
+        if (!_dirty) _fanDesc.Text = NvContext.FanManualActive ? Loc.F("Manual control by NV Panel ({0}%)", NvContext.FanManualLevel) : Loc.T("Automatic control by the driver");
+        _scaleMin.Text = Loc.F("Min {0}%", min);
         _scaleMax.Text = $"{max}%";
 
         _fanRpm.Text = t.FanRpm.ToString();
         _fanLevel.Text = $"{t.FanLevel}%";
-        _fanMode.Text = t.FanIsManual ? Loc.T("手动") : Loc.T("自动");
+        _fanMode.Text = t.FanIsManual ? Loc.T("Manual") : Loc.T("Auto");
         _fanMode.Foreground = t.FanIsManual ? Palette.Amber : Palette.AccentBright;
         _fanCount.Text = t.FanCount.ToString();
 
-        _modeBadgeHost.Child = t.FanIsManual ? Ui.Badge("当前：手动控制", Palette.Amber) : Ui.Badge("当前：自动控制", Palette.AccentBright);
+        _modeBadgeHost.Child = t.FanIsManual ? Ui.Badge("Current: Manual", Palette.Amber) : Ui.Badge("Current: Automatic", Palette.AccentBright);
         _controlHint.Text = NvContext.FanManualActive
-            ? Loc.F("本程序已接管风扇：手动 {0}%。正常退出 NV Panel 或点击“恢复自动控制”会恢复驱动默认策略。", NvContext.FanManualLevel)
-            : Loc.T("当前为自动控制。拖动滑块并点击“应用手动转速”可临时接管风扇；退出程序时会自动恢复。");
+            ? Loc.F("NV Panel is controlling the fans manually at {0}%. Exiting normally or clicking Restore Automatic returns to the driver default.", NvContext.FanManualLevel)
+            : Loc.T("Automatic control is active. Drag the slider and click Apply Manual Speed to take over temporarily; exiting restores automatic control.");
         _applyButton.IsEnabled = !_busy;
         _autoButton.IsEnabled = !_busy && (t.FanIsManual || NvContext.FanManualActive);
 
@@ -287,7 +287,7 @@ public sealed class FanPage : UserControl
         _fansPanel.Children.Clear();
         if (t.Fans.Count == 0)
         {
-            var none = Ui.T("驱动没有返回逐风扇明细，仅提供汇总转速。", 12, Palette.TextTertiary);
+            var none = Ui.T("The driver did not return per-fan details; only a combined speed is available.", 12, Palette.TextTertiary);
             none.Margin = new Thickness(0, 6, 0, 6);
             _fansPanel.Children.Add(none);
         }
@@ -303,11 +303,11 @@ public sealed class FanPage : UserControl
                 row.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 7, Height = 7, Fill = Palette.AccentBright, VerticalAlignment = VerticalAlignment.Center });
                 var name = Ui.V(1);
                 name.Margin = new Thickness(2, 0, 0, 0);
-                name.Children.Add(Ui.T(Loc.F("风扇 #{0}", f.CoolerId + 1), 13, Palette.TextPrimary, FontWeights.SemiBold, false));
-                name.Children.Add(Ui.T(Loc.F("驱动档位范围 {0}–{1}%  ·  当前 {2}%", f.MinLevel, f.MaxLevel, f.Level), 11.5, Palette.TextTertiary, null, false));
+                name.Children.Add(Ui.T(Loc.F("Fan #{0}", f.CoolerId + 1), 13, Palette.TextPrimary, FontWeights.SemiBold, false));
+                name.Children.Add(Ui.T(Loc.F("Driver range {0}–{1}%  ·  current {2}%", f.MinLevel, f.MaxLevel, f.Level), 11.5, Palette.TextTertiary, null, false));
                 Grid.SetColumn(name, 1);
                 row.Children.Add(name);
-                var rpm = Ui.T(f.Rpm > 0 ? $"{f.Rpm} RPM" : Loc.T("0 RPM（可能停转）"), 13, Palette.AccentBright, FontWeights.SemiBold, false);
+                var rpm = Ui.T(f.Rpm > 0 ? $"{f.Rpm} RPM" : Loc.T("0 RPM (may be stopped)"), 13, Palette.AccentBright, FontWeights.SemiBold, false);
                 Grid.SetColumn(rpm, 2);
                 row.Children.Add(rpm);
                 _fansPanel.Children.Add(row);
@@ -330,7 +330,7 @@ public sealed class FanPage : UserControl
         _fanPercent.Text = $"{value}%";
         if (_loadingSlider) return;
         _dirty = true;
-        _fanDesc.Text = Loc.T("手动设定值（点击“应用手动转速”生效）");
+        _fanDesc.Text = Loc.T("Manual target (click Apply to take effect)");
     }
 
     private async void ApplyButton_Click(object sender, RoutedEventArgs e)
@@ -351,13 +351,13 @@ public sealed class FanPage : UserControl
         {
             NvContext.SetFanManualState(true, level);
             _dirty = false;
-            ShowInfo(Loc.F("已应用手动风扇转速：{0}%（仅在本次运行期间生效）", level), InfoBarSeverity.Success);
+            ShowInfo(Loc.F("Manual fan speed applied: {0}% (this session only)", level), InfoBarSeverity.Success);
             NvContext.Refresh();
             RefreshUi();
         }
         else
         {
-            ShowInfo(Loc.F("设置失败：{0}", result.msg), InfoBarSeverity.Error);
+            ShowInfo(Loc.F("Failed: {0}", result.msg), InfoBarSeverity.Error);
             RefreshUi();
         }
     }
